@@ -18,7 +18,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;padding-bottom:calc(112px + env(safe-area-inset-bottom))}
 .mono{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-variant-numeric:tabular-nums}
 .ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-button,input,select{font:inherit;color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
 button{border:0;background:none;padding:0;touch-action:manipulation;cursor:pointer}
 .row{display:flex;align-items:center;gap:12px}
 .grow{flex:1;min-width:0}
@@ -52,12 +52,24 @@ h2 .mono{color:var(--mute)}
 .chk{display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 16px;border-bottom:1px solid var(--line)}
 .chk:last-child{border-bottom:0}
 .chk small{color:var(--mute);font-size:12px}
+.step{display:flex;align-items:flex-start;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.step:last-child{border-bottom:0}
+.step input{margin-top:1px}
+.step .nm{display:flex;gap:8px;line-height:24px}
+.step .idx{font-size:13px;color:var(--mute);flex:none}
+.step .note{display:block;font-size:13px;line-height:20px;color:var(--mute);padding-left:28px}
+.step .note.must{color:var(--acc)}
+.step.done .nm{color:var(--mute)}
+.step .side{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
+.step .tm{font-size:13px;line-height:24px;color:var(--sub)}
+.step .skip{font-size:13px;color:var(--sub);border:1px solid var(--line);border-radius:8px;height:28px;padding:0 10px}
 input[type=checkbox]{appearance:none;-webkit-appearance:none;width:22px;height:22px;flex:none;margin:0;border:1.5px solid var(--mute);border-radius:6px;display:grid;place-items:center;background:transparent;transition:background-color .15s var(--ease)}
 input[type=checkbox]:checked{background:var(--acc);border-color:var(--acc)}
 input[type=checkbox]:checked::after{content:"";width:10px;height:5px;border:2px solid var(--on-acc);border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
 input[type=checkbox]:disabled{opacity:.35}
+textarea{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:16px;line-height:22px;resize:vertical}
 input:not([type=checkbox]),select{width:100%;height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:16px}
-input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 label.f{display:block}
 label.f>small{display:block;font-size:12px;color:var(--mute);margin-bottom:4px}
 .btn{height:48px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--s1);display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:500;transition:background-color .15s var(--ease),opacity .15s}
@@ -122,11 +134,12 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <div id="alerts"></div>
   <div id="setupHint" class="card hint" hidden>第一次使用，請按右上角設定，填入姓名並新增分店，例如「鳳山 北昌」</div>
   <div id="visit" hidden>
-    <h2><span>回報清單</span><span class="mono" id="progress"></span></h2>
+    <h2><span>作業流程</span><span class="mono" id="flowProg"></span></h2>
+    <div class="card" id="tasks"></div>
+
+    <h2><span>拍照回報清單</span><span class="mono" id="progress"></span></h2>
     <div class="slots" id="slots"></div>
     <div class="card" id="items"></div>
-    <h2><span>時效作業</span></h2>
-    <div class="card" id="tasks"></div>
     <p style="margin:12px 0 0"><button class="btn quiet" id="btnReset">重置本店紀錄</button></p>
   </div>
 
@@ -216,8 +229,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <div class="stack">
     <label class="f"><small>姓名（出勤回報用）</small><input id="sName"></label>
     <h2 style="margin:12px 0 0">分店</h2><div class="stack" id="sBranches"></div><button class="btn" id="addBranch">新增分店</button>
-    <h2 style="margin:12px 0 0">回報項目</h2><div class="stack" id="sItems"></div><button class="btn" id="addItem">新增項目</button>
-    <h2 style="margin:12px 0 0">時效作業</h2><div class="stack" id="sTasks"></div><button class="btn" id="addTask">新增作業</button>
+    <h2 style="margin:12px 0 0">作業流程</h2><div class="stack" id="sFlow"></div><button class="btn" id="addFlow">新增步驟</button>
+    <h2 style="margin:12px 0 0">拍照回報項目</h2><div class="stack" id="sItems"></div><button class="btn" id="addItem">新增項目</button>
     <h2 style="margin:12px 0 0">文字與浮水印</h2>
     <label class="f"><small>回報文字格式，可用 {日期} {時間} {分店} {項目}</small><input id="sCaption"></label>
     <div class="card"><label class="chk"><input type="checkbox" id="sShowItem"><span class="grow">浮水印加上回報項目名稱</span></label></div>
@@ -245,16 +258,24 @@ const localValue = d => `${ymd(d)}T${hm(d)}`;
 // 紀錄以台灣時間凌晨 5 點換日，這樣過午夜的班不會中途清空
 const workDay = () => ymd(new Date(nowTP().getTime() - 5 * 3600e3));
 
+const FLOW = () => [
+  {id:'f1', name:'打包隔日到貨 NDD、無包裝隔日到貨 FBS 包裹', deadline:'20:00', must:true, notes:'20:00 前完成當天隔日到貨寄件包裹打包\n19:00 後確認無遺漏，拍打包完成照片回傳群組'},
+  {id:'f2', name:'上架黑箱', deadline:'20:30', must:true, notes:'上架完成請拍照回傳群組'},
+  {id:'f3', name:'打包蝦皮特選 SCS、店到家 HD', deadline:'21:00', optional:true, notes:'沒有蝦皮特選 SCS、店到家 HD 的門市請跳過\n完成請拍照回傳群組'},
+  {id:'f4', name:'上架隔日到貨 NDD 包裹', deadline:'21:30', must:true, notes:'大型包裹當下沒有合適櫃位，下班前再確認一次，滯留請交接給下個班次\n上架完成拍照回傳群組'},
+  {id:'f5', name:'上架店到家 HD 包裹', start:'21:00', deadline:'23:00', optional:true, notes:'沒有店到家 HD 的門市請跳過\n門市內每一顆都要過刷，含店到家 HD 櫃內沒有配送完成的'},
+  {id:'f6', name:'打包標準配送包裹', notes:'清空寄件櫃\n如果還有隔日到貨 NDD 包裹，也要打包'},
+  {id:'f7', name:'上架一般包裹', notes:'裸箱優先上架\n後場滯留先進先出，舊的優先\n優先使用智能上架\n無合適或無材積包裹切換手動，請停留 21 分鐘'},
+  {id:'f8', name:'門市清潔', notes:'離店前確認門市地板沒有大型垃圾或紙屑'}
+];
+const timeLabel = f => f.start && f.deadline ? `${f.start}–${f.deadline}` : f.deadline ? f.deadline + ' 前' : f.start ? f.start + ' 後' : '';
 const DEFAULTS = () => ({
-  name: '', branches: [], caption: '{日期} {分店} {項目}', showItem: false,
+  ver: 3, name: '', branches: [], caption: '{日期} {分店} {項目}', showItem: false,
   items: [
-    ['in','上班回報（印 TO 單）'],['pda','PDA 充電回報'],['ndd','NDD 上架完成回報','21:30'],['sdd','SDD 上架完成回報'],
+    ['in','上班回報（印 TO 單）'],['pda','PDA 充電回報'],['ndd','隔日到貨 NDD 上架完成回報'],['sdd','蝦皮特選 SCS 上架完成回報'],
     ['stayd','滯留日期表'],['arrive','每日到貨表單回報'],['pdaup','PDA 上架回報'],['stay','滯留回報'],['out','離店回報（印 TO 單）']
-  ].map(([id,name,deadline='']) => ({id,name,deadline})),
-  tasks: [
-    ['FBS 寄件物流箱裝箱','20:00'],['FBS 上架','20:00'],['SCS 上架','20:00'],['NDD 寄件物流箱裝箱','20:00'],
-    ['HD 寄件物流箱裝箱','20:00'],['HD 上架','21:30'],['標準配送','']
-  ].map(([name,deadline],i) => ({id:'t'+i,name,deadline}))
+  ].map(([id,name]) => ({id,name})),
+  flow: FLOW()
 });
 const newDay = () => ({date: workDay(), visits: {}, current: '', start: '', end: '', rest: '無', clockIn: false, clockOut: false});
 function load(key, fallback) {
@@ -266,6 +287,13 @@ let day = load('report.day', newDay());
 function save() {
   try { localStorage.setItem('report.cfg', JSON.stringify(cfg)); localStorage.setItem('report.day', JSON.stringify(day)); }
   catch { toast('無法儲存，請確認未使用私密瀏覽'); }
+}
+// 舊版設定升級：保留姓名、分店與文字格式，清單換成晚班作業流程版
+const savedVer = (() => { try { const r = JSON.parse(localStorage.getItem('report.cfg')); return r ? r.ver || 1 : 3; } catch { return 3; } })();
+if (savedVer !== 3) {
+  const d = DEFAULTS(); cfg.items = d.items; cfg.flow = d.flow; cfg.ver = 3; delete cfg.tasks;
+  for (const v of Object.values(day.visits || {})) v.tasks = {};
+  save();
 }
 
 /* ---------- 進離店單照片暫存（IndexedDB） ---------- */
@@ -332,15 +360,19 @@ function render() {
   $('visit').hidden = !b;
   if (b) {
     const v = visit(), n = cfg.items.filter(i => isDone(v.items[i.id])).length;
+    $('flowProg').textContent = `${cfg.flow.filter(f => v.tasks[f.id]).length} / ${cfg.flow.length}`;
+    $('tasks').innerHTML = cfg.flow.map((f, k) => {
+      const st = v.tasks[f.id], skip = st === 'skip';
+      const notes = st ? '' : (f.notes || '').split('\n').filter(x => x.trim()).map(x => `<span class="note">${esc(x)}</span>`).join('') + (f.must ? '<span class="note must">務必完成</span>' : '');
+      return `<label class="step ${st ? 'done' : ''}"><input type="checkbox" data-task="${f.id}" ${st === true ? 'checked' : ''} ${skip ? 'disabled' : ''}><span class="grow"><span class="nm"><span class="idx mono">${pad(k + 1)}</span><span>${esc(f.name)}</span></span>${notes}</span><span class="side"><span class="tm mono">${skip ? '已跳過' : timeLabel(f)}</span>${f.optional && st !== true ? `<button type="button" class="skip" data-skip="${f.id}">${skip ? '復原' : '跳過'}</button>` : ''}</span></label>`;
+    }).join('');
     $('progress').textContent = `${n} / ${cfg.items.length}`;
     $('slots').innerHTML = cfg.items.map(i => `<i class="${isDone(v.items[i.id]) ? 'on' : ''}"></i>`).join('');
     $('items').innerHTML = cfg.items.map((it, k) => {
       const r = v.items[it.id], done = isDone(r);
       const [cls, label] = done ? ['', ic('check') + '完成'] : !r ? ['','未拍'] : r.sent ? ['part','待存相簿'] : r.saved ? ['part','待傳 LINE'] : ['part','已拍'];
-      return `<button class="item ${done ? 'done' : ''}" data-item="${it.id}"><span class="idx mono">${pad(k + 1)}</span><span class="grow"><span class="nm">${esc(it.name)}</span>${it.deadline ? `<span class="dl mono">${it.deadline} 前</span>` : ''}</span><span class="st ${cls}">${label}</span></button>`;
+      return `<button class="item ${done ? 'done' : ''}" data-item="${it.id}"><span class="idx mono">${pad(k + 1)}</span><span class="grow"><span class="nm">${esc(it.name)}</span></span><span class="st ${cls}">${label}</span></button>`;
     }).join('');
-    $('tasks').innerHTML = cfg.tasks.map(t =>
-      `<label class="chk"><input type="checkbox" data-task="${t.id}" ${v.tasks[t.id] ? 'checked' : ''}><span class="grow">${esc(t.name)}</span><small class="mono">${t.deadline ? t.deadline + ' 前' : '無時限'}</small></label>`).join('');
   }
   $('clockIn').checked = day.clockIn; $('clockOut').checked = day.clockOut;
   for (const [id, k] of [['attStart','start'],['attEnd','end'],['attRest','rest']]) if (document.activeElement !== $(id)) $(id).value = day[k];
@@ -369,8 +401,7 @@ function tick() {
   const b = branch(); let html = '';
   if (b) {
     const v = visit(), groups = {};
-    const pending = [...cfg.items.filter(i => !isDone(v.items[i.id])), ...cfg.tasks.filter(t => !v.tasks[t.id])];
-    pending.forEach(p => { if (p.deadline) (groups[p.deadline] ||= []).push(p.name); });
+    cfg.flow.filter(f => f.deadline && !v.tasks[f.id]).forEach(f => (groups[f.deadline] ||= []).push(f.name));
     const [y, mo, d] = day.date.split('-').map(Number);
     for (const time of Object.keys(groups).sort()) {
       const [h, m] = time.split(':').map(Number);
@@ -522,7 +553,7 @@ function closePreview() {
 }
 function openLeave() {
   const v = visit();
-  const missing = [...cfg.items.filter(i => !isDone(v.items[i.id])), ...cfg.tasks.filter(t => t.deadline && !v.tasks[t.id])];
+  const missing = [...cfg.flow.filter(f => f.must && !v.tasks[f.id]), ...cfg.items.filter(i => !isDone(v.items[i.id]))];
   $('leaveMissing').innerHTML = missing.length ? `<div class="alert bad" style="margin:0">本店還沒完成：${esc(missing.map(i => i.name).join('、'))}</div>` : '';
   $('lockVideo').checked = v.locked;
   $('nextBranches').innerHTML = cfg.branches.filter(b => b.id !== day.current && !(day.visits[b.id] || {}).locked)
@@ -616,17 +647,20 @@ $('dMerge').addEventListener('close', () => { M.items.forEach(i => URL.revokeObj
 /* ---------- 設定 ---------- */
 function renderSettings() {
   $('sName').value = cfg.name; $('sCaption').value = cfg.caption; $('sShowItem').checked = cfg.showItem;
-  const list = (key, timed) => cfg[key].map((x, i) => `<div class="edit">
-    <input data-k="${key}" data-i="${i}" data-f="name" value="${esc(x.name)}" placeholder="名稱" aria-label="名稱">
-    ${timed ? `<label class="row"><small class="sub">截止</small><input type="time" class="mono" data-k="${key}" data-i="${i}" data-f="deadline" value="${x.deadline || ''}"></label>` : ''}
-    <div class="row">${timed ? `<button class="btn quiet" data-clear="${key}" data-i="${i}">清除時間</button><button class="btn quiet" data-up="${key}" data-i="${i}" ${i ? '' : 'disabled'}>上移</button>` : ''}<span class="grow"></span><button class="btn quiet" data-del="${key}" data-i="${i}">刪除</button></div></div>`).join('');
-  $('sBranches').innerHTML = list('branches', false);
-  $('sItems').innerHTML = list('items', true);
-  $('sTasks').innerHTML = list('tasks', true);
+  const tools = (key, i, timed) => `<div class="row">${timed ? `<button class="btn quiet" data-clear="${key}" data-i="${i}">清除時間</button>` : ''}<button class="btn quiet" data-up="${key}" data-i="${i}" ${i ? '' : 'disabled'}>上移</button><span class="grow"></span><button class="btn quiet" data-del="${key}" data-i="${i}">刪除</button></div>`;
+  const simple = key => cfg[key].map((x, i) => `<div class="edit"><input data-k="${key}" data-i="${i}" data-f="name" value="${esc(x.name)}" placeholder="名稱" aria-label="名稱">${tools(key, i, false)}</div>`).join('');
+  $('sBranches').innerHTML = simple('branches');
+  $('sItems').innerHTML = simple('items');
+  $('sFlow').innerHTML = cfg.flow.map((x, i) => `<div class="edit">
+    <input data-k="flow" data-i="${i}" data-f="name" value="${esc(x.name)}" placeholder="步驟名稱" aria-label="步驟名稱">
+    <div class="two"><label class="f"><small>開始</small><input type="time" class="mono" data-k="flow" data-i="${i}" data-f="start" value="${x.start || ''}"></label><label class="f"><small>截止</small><input type="time" class="mono" data-k="flow" data-i="${i}" data-f="deadline" value="${x.deadline || ''}"></label></div>
+    <label class="f"><small>說明，一行一點</small><textarea rows="3" data-k="flow" data-i="${i}" data-f="notes">${esc(x.notes || '')}</textarea></label>
+    <div class="row"><label class="row grow"><input type="checkbox" data-k="flow" data-i="${i}" data-f="must" ${x.must ? 'checked' : ''}>務必完成</label><label class="row grow"><input type="checkbox" data-k="flow" data-i="${i}" data-f="optional" ${x.optional ? 'checked' : ''}>可跳過</label></div>
+    ${tools('flow', i, true)}</div>`).join('');
 }
 $('dSettings').addEventListener('input', e => {
   const {k, i, f} = e.target.dataset;
-  if (k) cfg[k][i][f] = e.target.value;
+  if (k) cfg[k][i][f] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
   cfg.name = $('sName').value.trim(); cfg.caption = $('sCaption').value; cfg.showItem = $('sShowItem').checked;
   save();
 });
@@ -634,15 +668,15 @@ $('dSettings').addEventListener('click', e => {
   const b = e.target.closest('button'), d = b ? b.dataset : {};
   if (d.del) { if (!confirm('確定刪除？')) return; cfg[d.del].splice(d.i, 1); }
   else if (d.up) { const a = cfg[d.up], i = +d.i; [a[i-1], a[i]] = [a[i], a[i-1]]; }
-  else if (d.clear) cfg[d.clear][d.i].deadline = '';
+  else if (d.clear) { cfg[d.clear][d.i].deadline = ''; cfg[d.clear][d.i].start = ''; }
   else return;
   save(); renderSettings();
 });
-for (const [btn, key, box] of [['addBranch','branches','sBranches'],['addItem','items','sItems'],['addTask','tasks','sTasks']]) {
-  $(btn).onclick = () => { cfg[key].push({id: uid(), name: '', deadline: ''}); save(); renderSettings(); [...$(box).querySelectorAll('input[data-f=name]')].pop().focus(); };
+for (const [btn, key, box] of [['addBranch','branches','sBranches'],['addItem','items','sItems'],['addFlow','flow','sFlow']]) {
+  $(btn).onclick = () => { cfg[key].push({id: uid(), name: ''}); save(); renderSettings(); [...$(box).querySelectorAll('input[data-f=name]')].pop().focus(); };
 }
 $('dSettings').addEventListener('close', () => {
-  for (const k of ['branches','items','tasks']) cfg[k] = cfg[k].filter(x => x.name.trim());
+  for (const k of ['branches','items','flow']) cfg[k] = cfg[k].filter(x => x.name.trim());
   if (!day.current && cfg.branches.length === 1) day.current = cfg.branches[0].id;
   save(); render();
 });
@@ -651,7 +685,14 @@ $('dSettings').addEventListener('close', () => {
 $('btnSettings').onclick = () => { renderSettings(); $('dSettings').showModal(); };
 $('chips').onclick = e => { const b = e.target.closest('[data-branch]'); if (b) { day.current = b.dataset.branch; save(); render(); scrollTo(0, 0); } };
 $('items').onclick = e => { const el = e.target.closest('[data-item]'); if (el) openShoot(el.dataset.item); };
-$('tasks').onchange = e => { visit().tasks[e.target.dataset.task] = e.target.checked; save(); render(); };
+$('tasks').onchange = e => { const v = visit(), id = e.target.dataset.task; if (e.target.checked) v.tasks[id] = true; else delete v.tasks[id]; save(); render(); };
+$('tasks').onclick = e => {
+  const b = e.target.closest('[data-skip]'); if (!b) return;
+  e.preventDefault();
+  const v = visit(), id = b.dataset.skip;
+  if (v.tasks[id] === 'skip') delete v.tasks[id]; else v.tasks[id] = 'skip';
+  save(); render();
+};
 $('fab').onclick = () => openShoot();
 $('goCamera').onclick = () => $('camera').click();
 $('goAlbum').onclick = () => $('album').click();
