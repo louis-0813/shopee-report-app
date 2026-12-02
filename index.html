@@ -259,12 +259,12 @@ const localValue = d => `${ymd(d)}T${hm(d)}`;
 const workDay = () => ymd(new Date(nowTP().getTime() - 5 * 3600e3));
 
 const FLOW = () => [
-  {id:'f1', name:'打包隔日到貨 NDD、無包裝隔日到貨 FBS 包裹', deadline:'20:00', must:true, notes:'20:00 前完成當天隔日到貨寄件包裹打包\n19:00 後確認無遺漏，拍打包完成照片回傳群組'},
-  {id:'f2', name:'上架黑箱', deadline:'20:30', must:true, notes:'上架完成請拍照回傳群組'},
-  {id:'f3', name:'打包蝦皮特選 SCS、店到家 HD', deadline:'21:00', optional:true, notes:'沒有蝦皮特選 SCS、店到家 HD 的門市請跳過\n完成請拍照回傳群組'},
-  {id:'f4', name:'上架隔日到貨 NDD 包裹', deadline:'21:30', must:true, notes:'大型包裹當下沒有合適櫃位，下班前再確認一次，滯留請交接給下個班次\n上架完成拍照回傳群組'},
-  {id:'f5', name:'上架店到家 HD 包裹', start:'21:00', deadline:'23:00', optional:true, notes:'沒有店到家 HD 的門市請跳過\n門市內每一顆都要過刷，含店到家 HD 櫃內沒有配送完成的'},
-  {id:'f6', name:'打包標準配送包裹', notes:'清空寄件櫃\n如果還有隔日到貨 NDD 包裹，也要打包'},
+  {id:'f1', name:'打包隔日到貨(NDD)、無包裝隔日到貨包裹(FBS)', deadline:'20:00', must:true, notes:'20:00 前完成當天隔日到貨寄件包裹打包\n19:00 後確認無遺漏，拍打包完成照片回傳群組'},
+  {id:'f2', name:'上架黑箱(蝦皮特選SCS、無包裝隔日到貨FBS)', deadline:'20:30', must:true, notes:'上架完成請拍照回傳群組'},
+  {id:'f3', name:'打包蝦皮特選(SCS)、店到家(HD)', deadline:'21:00', optional:true, notes:'沒有蝦皮特選(SCS)、店到家(HD)的門市請跳過\n完成請拍照回傳群組'},
+  {id:'f4', name:'上架隔日到貨包裹(NDD)', deadline:'21:30', must:true, notes:'大型包裹當下沒有合適櫃位，下班前再確認一次，滯留請交接給下個班次\n上架完成拍照回傳群組'},
+  {id:'f5', name:'上架店到家包裹(HD)', start:'21:00', deadline:'23:00', optional:true, notes:'沒有店到家(HD)的門市請跳過\n門市內每一顆都要過刷，含店到家(HD)櫃內沒有配送完成的'},
+  {id:'f6', name:'打包標準配送包裹', notes:'清空寄件櫃\n如果還有隔日到貨包裹(NDD)，也要打包'},
   {id:'f7', name:'上架一般包裹', notes:'裸箱優先上架\n後場滯留先進先出，舊的優先\n優先使用智能上架\n無合適或無材積包裹切換手動，請停留 21 分鐘'},
   {id:'f8', name:'門市清潔', notes:'離店前確認門市地板沒有大型垃圾或紙屑'}
 ];
@@ -272,7 +272,7 @@ const timeLabel = f => f.start && f.deadline ? `${f.start}–${f.deadline}` : f.
 const DEFAULTS = () => ({
   ver: 3, name: '', branches: [], caption: '{日期} {分店} {項目}', showItem: false,
   items: [
-    ['in','上班回報（印 TO 單）'],['pda','PDA 充電回報'],['ndd','隔日到貨 NDD 上架完成回報'],['sdd','蝦皮特選 SCS 上架完成回報'],
+    ['in','上班回報（印 TO 單）'],['pda','PDA 充電回報'],['ndd','隔日到貨(NDD)上架完成回報'],['sdd','蝦皮特選(SCS)上架完成回報'],
     ['stayd','滯留日期表'],['arrive','每日到貨表單回報'],['pdaup','PDA 上架回報'],['stay','滯留回報'],['out','離店回報（印 TO 單）']
   ].map(([id,name]) => ({id,name})),
   flow: FLOW()
