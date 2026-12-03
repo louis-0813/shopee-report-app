@@ -98,6 +98,11 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .sh h3{margin:0;font-size:18px;font-weight:600}
 #pimg{width:100%;max-height:42dvh;object-fit:contain;background:#000;border-radius:10px;display:block}
 #mImg{width:100%;max-height:40dvh;object-fit:contain;background:var(--s2);border-radius:10px;display:block}
+.det{display:flex;flex-direction:column;gap:12px;padding:12px;border-radius:14px;background:var(--s1);border:1px solid var(--line)}
+.det .ttl{font-size:13px;font-weight:500;color:var(--sub)}
+.det .pk{display:grid;grid-template-columns:28px 1fr 1fr;gap:8px;align-items:center}
+.det .pk>span{font-size:13px;color:var(--mute)}
+.det .miss{font-size:13px;color:var(--bad)}
 .edit{background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
 .seg{display:flex;gap:8px}
 .seg button{flex:1;border:1px solid var(--line);border-radius:10px;background:var(--s1);padding:8px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;color:var(--sub);transition:background-color .15s var(--ease)}
@@ -173,6 +178,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <div class="sh"><h3>拍照回報</h3><button class="icon-btn" data-close aria-label="關閉"><svg class="ic"><use href="#i-x"/></svg></button></div>
   <div class="stack">
     <select id="shootItem" aria-label="回報項目"></select>
+    <div id="shootDet"></div>
     <button class="btn pri" id="goCamera">開啟相機</button>
     <button class="btn" id="goAlbum">從相簿選取</button>
   </div>
@@ -185,7 +191,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <div class="stack">
     <div id="pwarn"></div>
     <img id="pimg" alt="浮水印預覽">
-    <label class="f"><small>浮水印時間（台灣時間，可修改）</small><input type="datetime-local" id="ptime" class="mono"></label>
+    <div id="prevDet"></div>
+    <label class="f"><small id="ptimeLbl">浮水印時間（台灣時間，可修改）</small><input type="datetime-local" id="ptime" class="mono"></label>
     <button class="btn" id="pconfirm" hidden>時間正確，使用這個時間</button>
     <div class="two">
       <button class="btn pri" id="psave">1 存到相簿</button>
@@ -265,16 +272,31 @@ const FLOW = () => [
   {id:'f4', name:'上架隔日到貨包裹(NDD)', deadline:'21:30', must:true, notes:'大型包裹當下沒有合適櫃位，下班前再確認一次，滯留請交接給下個班次\n上架完成拍照回傳群組'},
   {id:'f5', name:'上架店到家包裹(HD)', start:'21:00', deadline:'23:00', optional:true, notes:'沒有店到家(HD)的門市請跳過\n門市內每一顆都要過刷，含店到家(HD)櫃內沒有配送完成的'},
   {id:'f6', name:'打包標準配送包裹', notes:'清空寄件櫃\n如果還有隔日到貨包裹(NDD)，也要打包'},
+  {id:'f9', name:'寄件櫃清空', optional:true, notes:''},
   {id:'f7', name:'上架一般包裹', notes:'裸箱優先上架\n後場滯留先進先出，舊的優先\n優先使用智能上架\n無合適或無材積包裹切換手動，請停留 21 分鐘'},
+  {id:'f10', name:'包裹重新分配', optional:true, notes:''},
   {id:'f8', name:'門市清潔', notes:'離店前確認門市地板沒有大型垃圾或紙屑'}
 ];
 const timeLabel = f => f.start && f.deadline ? `${f.start}–${f.deadline}` : f.deadline ? f.deadline + ' 前' : f.start ? f.start + ' 後' : '';
+// detail: 'box' = 物流箱／裸箱數量＋一組日期與原因；'each' = 每顆包裹各記日期與原因
+// stamp: 浮水印加上即時時間；link: 對應的作業流程步驟（該步驟跳過時，這張照片也免拍）
+const ITEMS = () => [
+  {id:'in', name:'上班回報（印 TO 單）', stamp:true},
+  {id:'pda', name:'PDA 充電回報'},
+  {id:'ndd', name:'隔日到貨(NDD)上架完成回報', detail:'each'},
+  {id:'sdd', name:'蝦皮特選(SCS)上架完成回報', detail:'each'},
+  {id:'stayd', name:'滯留日期表'},
+  {id:'arrive', name:'每日到貨表單回報'},
+  {id:'pdaup', name:'PDA 上架回報', detail:'box'},
+  {id:'stay', name:'滯留回報', detail:'box'},
+  {id:'mbox', name:'寄件櫃清空照', link:'f9'},
+  {id:'realloc', name:'包裹重新分配照', link:'f10'},
+  {id:'out', name:'離店回報（印 TO 單）'}
+];
+const REASONS = ['無合適櫃位', '錯店'];
 const DEFAULTS = () => ({
-  ver: 3, name: '', branches: [], caption: '{日期} {分店} {項目}', showItem: false,
-  items: [
-    ['in','上班回報（印 TO 單）'],['pda','PDA 充電回報'],['ndd','隔日到貨(NDD)上架完成回報'],['sdd','蝦皮特選(SCS)上架完成回報'],
-    ['stayd','滯留日期表'],['arrive','每日到貨表單回報'],['pdaup','PDA 上架回報'],['stay','滯留回報'],['out','離店回報（印 TO 單）']
-  ].map(([id,name]) => ({id,name})),
+  ver: 4, name: '', branches: [], caption: '{日期} {分店} {項目}', showItem: false,
+  items: ITEMS(),
   flow: FLOW()
 });
 const newDay = () => ({date: workDay(), visits: {}, current: '', start: '', end: '', rest: '無', clockIn: false, clockOut: false});
@@ -289,11 +311,32 @@ function save() {
   catch { toast('無法儲存，請確認未使用私密瀏覽'); }
 }
 // 舊版設定升級：保留姓名、分店與文字格式，清單換成晚班作業流程版
-const savedVer = (() => { try { const r = JSON.parse(localStorage.getItem('report.cfg')); return r ? r.ver || 1 : 3; } catch { return 3; } })();
-if (savedVer !== 3) {
+const savedVer = (() => { try { const r = JSON.parse(localStorage.getItem('report.cfg')); return r ? r.ver || 1 : 4; } catch { return 4; } })();
+if (savedVer < 3) {
   const d = DEFAULTS(); cfg.items = d.items; cfg.flow = d.flow; cfg.ver = 3; delete cfg.tasks;
   for (const v of Object.values(day.visits || {})) v.tasks = {};
   save();
+}
+// 第 4 版：補上新項目與新步驟、滯留欄位、時間只印在上班回報；保留使用者改過的名稱
+if (savedVer < 4) {
+  const D = ITEMS(), F = FLOW();
+  const insertAfter = (arr, item, afterId, beforeId) => {
+    if (arr.some(x => x.id === item.id)) return;
+    let i = arr.findIndex(x => x.id === afterId);
+    if (i < 0) { const j = arr.findIndex(x => x.id === beforeId); i = j < 0 ? arr.length - 1 : j - 1; }
+    arr.splice(i + 1, 0, item);
+  };
+  insertAfter(cfg.flow, F.find(f => f.id === 'f9'), 'f6', 'f7');
+  insertAfter(cfg.flow, F.find(f => f.id === 'f10'), 'f7', 'f8');
+  insertAfter(cfg.items, D.find(i => i.id === 'mbox'), 'stay', 'out');
+  insertAfter(cfg.items, D.find(i => i.id === 'realloc'), 'mbox', 'out');
+  for (const it of cfg.items) {
+    const d = D.find(x => x.id === it.id);
+    it.stamp = !!(d && d.stamp);
+    if (d && d.detail) it.detail = d.detail;
+    if (d && d.link) it.link = d.link;
+  }
+  cfg.ver = 4; save();
 }
 
 /* ---------- 進離店單照片暫存（IndexedDB） ---------- */
@@ -327,6 +370,8 @@ function rollDay() { if (day.date !== workDay()) resetDay(); }
 const branch = () => cfg.branches.find(b => b.id === day.current);
 const visit = () => day.visits[day.current] || (day.visits[day.current] = {items: {}, tasks: {}, locked: false});
 const isDone = r => !!r && (r.manual || (r.saved && r.sent));
+const linkSkipped = (it, v) => !!(it.link && v.tasks[it.link] === 'skip');
+const itemDone = (it, v) => linkSkipped(it, v) || isDone(v.items[it.id]);
 
 let toastTimer;
 function toast(msg) {
@@ -359,7 +404,7 @@ function render() {
   $('setupHint').hidden = cfg.branches.length > 0;
   $('visit').hidden = !b;
   if (b) {
-    const v = visit(), n = cfg.items.filter(i => isDone(v.items[i.id])).length;
+    const v = visit(), n = cfg.items.filter(i => itemDone(i, v)).length;
     $('flowProg').textContent = `${cfg.flow.filter(f => v.tasks[f.id]).length} / ${cfg.flow.length}`;
     $('tasks').innerHTML = cfg.flow.map((f, k) => {
       const st = v.tasks[f.id], skip = st === 'skip';
@@ -367,10 +412,10 @@ function render() {
       return `<label class="step ${st ? 'done' : ''}"><input type="checkbox" data-task="${f.id}" ${st === true ? 'checked' : ''} ${skip ? 'disabled' : ''}><span class="grow"><span class="nm"><span class="idx mono">${pad(k + 1)}</span><span>${esc(f.name)}</span></span>${notes}</span><span class="side"><span class="tm mono">${skip ? '已跳過' : timeLabel(f)}</span>${f.optional && st !== true ? `<button type="button" class="skip" data-skip="${f.id}">${skip ? '復原' : '跳過'}</button>` : ''}</span></label>`;
     }).join('');
     $('progress').textContent = `${n} / ${cfg.items.length}`;
-    $('slots').innerHTML = cfg.items.map(i => `<i class="${isDone(v.items[i.id]) ? 'on' : ''}"></i>`).join('');
+    $('slots').innerHTML = cfg.items.map(i => `<i class="${itemDone(i, v) ? 'on' : ''}"></i>`).join('');
     $('items').innerHTML = cfg.items.map((it, k) => {
-      const r = v.items[it.id], done = isDone(r);
-      const [cls, label] = done ? ['', ic('check') + '完成'] : !r ? ['','未拍'] : r.sent ? ['part','待存相簿'] : r.saved ? ['part','待傳 LINE'] : ['part','已拍'];
+      const r = v.items[it.id], done = itemDone(it, v);
+      const [cls, label] = linkSkipped(it, v) ? ['', '已跳過'] : done ? ['', ic('check') + '完成'] : !r ? ['','未拍'] : r.sent ? ['part','待存相簿'] : r.saved ? ['part','待傳 LINE'] : ['part','已拍'];
       return `<button class="item ${done ? 'done' : ''}" data-item="${it.id}"><span class="idx mono">${pad(k + 1)}</span><span class="grow"><span class="nm">${esc(it.name)}</span></span><span class="st ${cls}">${label}</span></button>`;
     }).join('');
   }
@@ -413,15 +458,84 @@ function tick() {
   $('alerts').innerHTML = html;
 }
 
+/* ---------- 滯留資料 ---------- */
+const itemCfg = id => cfg.items.find(i => i.id === id) || {};
+const mdOf = v => v ? v.slice(5).replace('-', '/') : '';
+const toInt = v => Math.max(0, Math.min(99, parseInt(v, 10) || 0));
+function blankDet(type) { return type === 'box' ? {box: 0, bare: 0, date: '', reason: REASONS[0]} : {n: 0, pk: []}; }
+function detTotal(type, d) { return type === 'box' ? d.box + d.bare : d.n; }
+function detMissing(type, d) {
+  d = d || blankDet(type);
+  if (!detTotal(type, d)) return false;
+  if (type === 'box') return !d.date || !d.reason;
+  return d.pk.slice(0, d.n).some(p => !p.date || !p.reason);
+}
+function detText(type, d) {
+  d = d || blankDet(type);
+  if (!detTotal(type, d)) return '滯留：0';
+  if (type === 'box') return `滯留：物流箱 ${d.box}、裸箱 ${d.bare}\n物流箱日期：${mdOf(d.date)}\n滯留原因：${d.reason}`;
+  return `滯留：${d.n} 顆\n` + d.pk.slice(0, d.n).map((p, i) => `${i + 1}. ${mdOf(p.date)} ${p.reason}`).join('\n');
+}
+const reasonSel = (val, attrs) => `<select ${attrs} aria-label="滯留原因">${REASONS.map(r => `<option ${r === val ? 'selected' : ''}>${r}</option>`).join('')}</select>`;
+function renderDet(box, branchId, itemId) {
+  detBusy = true; try { renderDetInner(box, branchId, itemId); } finally { detBusy = false; }
+}
+function renderDetInner(box, branchId, itemId) {
+  const type = itemCfg(itemId).detail, el = $(box);
+  if (!type || !branchId) { el.innerHTML = ''; return; }
+  const r = day.visits[branchId].items[itemId] || {}, d = r.detail || blankDet(type);
+  const at = `data-b="${branchId}" data-item="${itemId}"`;
+  let h = `<div class="det" data-box="${box}">`;
+  if (type === 'box') {
+    h += `<div class="two"><label class="f"><small>滯留物流箱</small><input type="number" inputmode="numeric" min="0" class="mono" ${at} data-d="box" value="${d.box || ''}" placeholder="0"></label><label class="f"><small>滯留裸箱</small><input type="number" inputmode="numeric" min="0" class="mono" ${at} data-d="bare" value="${d.bare || ''}" placeholder="0"></label></div>`;
+    if (detTotal(type, d)) h += `<div class="two"><label class="f"><small>物流箱日期</small><input type="date" class="mono" ${at} data-d="date" value="${d.date}"></label><label class="f"><small>滯留原因</small>${reasonSel(d.reason, at + ' data-d="reason"')}</label></div>`;
+  } else {
+    h += `<label class="f"><small>滯留包裹數</small><input type="number" inputmode="numeric" min="0" class="mono" ${at} data-d="n" value="${d.n || ''}" placeholder="0"></label>`;
+    for (let i = 0; i < d.n; i++) {
+      const p = d.pk[i] || {date: '', reason: REASONS[0]};
+      h += `<div class="pk"><span class="mono">${i + 1}</span><input type="date" class="mono" ${at} data-d="pdate" data-i="${i}" value="${p.date}" aria-label="第 ${i + 1} 顆日期">${reasonSel(p.reason, at + ` data-d="preason" data-i="${i}"`)}</div>`;
+    }
+  }
+  if (detMissing(type, d)) h += '<div class="miss">有滯留，請填日期和原因</div>';
+  el.innerHTML = h + '</div>';
+}
+let detBusy = false;
+function onDet(e) {
+  const t = e.target, f = t.dataset.d; if (!f || detBusy || !t.isConnected) return;
+  const {b, item} = t.dataset, type = itemCfg(item).detail;
+  const rec = day.visits[b].items[item] || (day.visits[b].items[item] = {saved: false, sent: false});
+  const d = rec.detail || (rec.detail = blankDet(type));
+  const relayout = ['box', 'bare', 'n'].includes(f);
+  const before = detTotal(type, d);
+  if (f === 'box' || f === 'bare' || f === 'n') d[f] = toInt(t.value);
+  else if (f === 'date' || f === 'reason') d[f] = t.value;
+  else { const p = d.pk[+t.dataset.i] || (d.pk[+t.dataset.i] = {date: '', reason: REASONS[0]}); p[f === 'pdate' ? 'date' : 'reason'] = t.value; }
+  if (type === 'each') while (d.pk.length < d.n) d.pk.push({date: '', reason: REASONS[0]});
+  save();
+  const box = t.closest('.det').dataset.box;
+  // 數量改變才重畫，避免輸入時跳掉
+  if (relayout && (type === 'each' || !before !== !detTotal(type, d))) {
+    renderDet(box, b, item);
+    const again = $(box).querySelector(`[data-d="${f}"]`);
+    if (again && e.type === 'input') { again.focus(); const n = again.value.length; try { again.setSelectionRange(n, n); } catch {} }
+  } else {
+    const m = $(box).querySelector('.miss');
+    if (!!m !== detMissing(type, d)) renderDet(box, b, item);
+  }
+}
+for (const id of ['shootDet', 'prevDet']) { $(id).addEventListener('input', onDet); $(id).addEventListener('change', onDet); }
+$('shootItem').onchange = () => renderDet('shootDet', day.current, $('shootItem').value);
+
 /* ---------- 拍照與浮水印 ---------- */
 let shot = null, seq = 0;
 function openShoot(itemId) {
   if (!branch()) { toast(cfg.branches.length ? '請先選分店' : '請先到設定新增分店'); return; }
   const v = visit();
-  $('shootItem').innerHTML = cfg.items.map(i => `<option value="${i.id}">${isDone(v.items[i.id]) ? '✓ ' : ''}${esc(i.name)}</option>`).join('');
-  const next = itemId || (cfg.items.find(i => !isDone(v.items[i.id])) || cfg.items[0] || {}).id;
+  $('shootItem').innerHTML = cfg.items.map(i => `<option value="${i.id}">${itemDone(i, v) ? '✓ ' : ''}${esc(i.name)}</option>`).join('');
+  const next = itemId || (cfg.items.find(i => !itemDone(i, v)) || cfg.items[0] || {}).id;
   if (!next) return toast('沒有回報項目');
   $('shootItem').value = next;
+  renderDet('shootDet', day.current, next);
   $('dShoot').showModal();
 }
 // EXIF 原始拍攝時間，視為台灣牆上時間
@@ -462,11 +576,14 @@ async function handleFile(input, fromAlbum) {
     const [img, exif] = await Promise.all([loadImage(file), fromAlbum ? exifTime(file) : null]);
     shot = {itemId, branchId, img, time: exif || picked, needConfirm: fromAlbum && !exif, file: null};
   } catch { return toast('讀不到這張照片，請換一張'); }
-  day.visits[branchId].items[itemId] = {saved: false, sent: false};
+  const prev = day.visits[branchId].items[itemId] || {};
+  day.visits[branchId].items[itemId] = {saved: false, sent: false, detail: prev.detail};
   recordAttendance(); save(); render();
   $('dShoot').close();
   $('ptitle').textContent = cfg.items.find(i => i.id === itemId).name;
   $('ptime').value = localValue(shot.time);
+  $('ptimeLbl').textContent = itemCfg(itemId).stamp ? '浮水印時間（台灣時間，可修改）' : '浮水印日期（台灣時間，可修改）';
+  renderDet('prevDet', branchId, itemId);
   if (!$('dPreview').open) $('dPreview').showModal();
   compose();
 }
@@ -504,7 +621,7 @@ function compose() {
   c.width = Math.round(s.img.naturalWidth * k); c.height = Math.round(s.img.naturalHeight * k);
   const ctx = c.getContext('2d');
   ctx.drawImage(s.img, 0, 0, c.width, c.height);
-  const lines = [`${md(s.time)} ${b} 晚 ${hm(s.time)}`];
+  const lines = [itemCfg(s.itemId).stamp ? `${md(s.time)} ${b} 晚 ${hm(s.time)}` : `${md(s.time)} ${b} 晚`];
   if (cfg.showItem) lines.push(it);
   drawWatermark(ctx, c.width, c.height, lines);
   c.toBlob(blob => {
@@ -553,7 +670,7 @@ function closePreview() {
 }
 function openLeave() {
   const v = visit();
-  const missing = [...cfg.flow.filter(f => f.must && !v.tasks[f.id]), ...cfg.items.filter(i => !isDone(v.items[i.id]))];
+  const missing = [...cfg.flow.filter(f => f.must && !v.tasks[f.id]), ...cfg.items.filter(i => !itemDone(i, v))];
   $('leaveMissing').innerHTML = missing.length ? `<div class="alert bad" style="margin:0">本店還沒完成：${esc(missing.map(i => i.name).join('、'))}</div>` : '';
   $('lockVideo').checked = v.locked;
   $('nextBranches').innerHTML = cfg.branches.filter(b => b.id !== day.current && !(day.visits[b.id] || {}).locked)
@@ -650,7 +767,7 @@ function renderSettings() {
   const tools = (key, i, timed) => `<div class="row">${timed ? `<button class="btn quiet" data-clear="${key}" data-i="${i}">清除時間</button>` : ''}<button class="btn quiet" data-up="${key}" data-i="${i}" ${i ? '' : 'disabled'}>上移</button><span class="grow"></span><button class="btn quiet" data-del="${key}" data-i="${i}">刪除</button></div>`;
   const simple = key => cfg[key].map((x, i) => `<div class="edit"><input data-k="${key}" data-i="${i}" data-f="name" value="${esc(x.name)}" placeholder="名稱" aria-label="名稱">${tools(key, i, false)}</div>`).join('');
   $('sBranches').innerHTML = simple('branches');
-  $('sItems').innerHTML = simple('items');
+  $('sItems').innerHTML = cfg.items.map((x, i) => `<div class="edit"><input data-k="items" data-i="${i}" data-f="name" value="${esc(x.name)}" placeholder="名稱" aria-label="名稱"><label class="row"><input type="checkbox" data-k="items" data-i="${i}" data-f="stamp" ${x.stamp ? 'checked' : ''}><span class="grow">浮水印加上即時時間</span></label>${tools('items', i, false)}</div>`).join('');
   $('sFlow').innerHTML = cfg.flow.map((x, i) => `<div class="edit">
     <input data-k="flow" data-i="${i}" data-f="name" value="${esc(x.name)}" placeholder="步驟名稱" aria-label="步驟名稱">
     <div class="two"><label class="f"><small>開始</small><input type="time" class="mono" data-k="flow" data-i="${i}" data-f="start" value="${x.start || ''}"></label><label class="f"><small>截止</small><input type="time" class="mono" data-k="flow" data-i="${i}" data-f="deadline" value="${x.deadline || ''}"></label></div>
@@ -707,7 +824,13 @@ $('ptime').onchange = () => {
 $('pconfirm').onclick = () => { shot.needConfirm = false; recordAttendance(); save(); render(); updatePreview(); };
 $('psave').onclick = () => share('saved');
 $('pline').onclick = () => share('sent');
-$('pcopy').onclick = () => { const {b, it} = shotInfo(); copy(cfg.caption.replace(/\{日期\}/g, md(shot.time)).replace(/\{時間\}/g, hm(shot.time)).replace(/\{分店\}/g, b).replace(/\{項目\}/g, it)); };
+$('pcopy').onclick = () => {
+  const {b, it} = shotInfo(), r = day.visits[shot.branchId].items[shot.itemId] || {};
+  const head = cfg.caption.replace(/\{日期\}/g, md(shot.time)).replace(/\{時間\}/g, hm(shot.time)).replace(/\{分店\}/g, b).replace(/\{項目\}/g, it);
+  const det = itemCfg(shot.itemId).detail;
+  if (det && detMissing(det, r.detail)) return toast('請先填完滯留資料');
+  copy(det ? head + '\n' + detText(det, r.detail) : head);
+};
 $('pretake').onclick = () => { $('dPreview').close(); openShoot(shot.itemId); };
 $('pclose').onclick = closePreview;
 $('dPreview').addEventListener('cancel', e => { e.preventDefault(); closePreview(); });
