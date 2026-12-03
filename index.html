@@ -100,9 +100,27 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 #mImg{width:100%;max-height:40dvh;object-fit:contain;background:var(--s2);border-radius:10px;display:block}
 .det{display:flex;flex-direction:column;gap:12px;padding:12px;border-radius:14px;background:var(--s1);border:1px solid var(--line)}
 .det .ttl{font-size:13px;font-weight:500;color:var(--sub)}
-.det .pk{display:grid;grid-template-columns:28px 1fr 1fr;gap:8px;align-items:center}
-.det .pk>span{font-size:13px;color:var(--mute)}
+.det .drow{display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
+.three{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:8px}
 .det .miss{font-size:13px;color:var(--bad)}
+.nextdl{margin-top:8px;font-size:13px;line-height:20px;color:var(--sub);display:flex;gap:8px}
+.nextdl .mono{color:var(--warn);flex:none}
+.nextdl .grow{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nextdl.bad,.nextdl.bad .mono{color:var(--bad)}
+.rm-big{font-size:40px;line-height:48px;font-weight:600;margin:4px 0}
+.rm-big.bad{color:var(--bad)}
+.hist{display:grid;grid-template-columns:64px 1fr 1fr 64px;gap:8px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);font-size:14px}
+.hist:last-child{border-bottom:0}
+.hist.hd{font-size:12px;color:var(--mute);padding-top:8px;padding-bottom:8px}
+.hist .r{text-align:right}
+.stat{display:flex;gap:24px;padding:16px}
+.stat b{display:block;font-size:28px;line-height:36px;font-weight:600}
+.stat small{color:var(--mute);font-size:12px}
+.calc{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:10px;background:var(--s2)}
+.calc .row>span:first-child{white-space:nowrap}
+.calc .res{font-weight:600;font-size:16px}
+.det .drow>.row{align-items:flex-end}
+#intake .miss{font-size:13px;color:var(--bad)}
 .edit{background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
 .seg{display:flex;gap:8px}
 .seg button{flex:1;border:1px solid var(--line);border-radius:10px;background:var(--s1);padding:8px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;color:var(--sub);transition:background-color .15s var(--ease)}
@@ -133,6 +151,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <div class="grow"><span id="branchTitle">請選擇分店</span><span id="clock" class="mono"></span></div>
     <button class="icon-btn" id="btnSettings" aria-label="設定"><svg class="ic"><use href="#i-set"/></svg></button>
   </div>
+  <div class="nextdl" id="nextDl" hidden></div>
   <div class="chips" id="chips"></div>
 </header>
 <main>
@@ -145,6 +164,19 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <h2><span>拍照回報清單</span><span class="mono" id="progress"></span></h2>
     <div class="slots" id="slots"></div>
     <div class="card" id="items"></div>
+    <h2><span>當日進貨量</span></h2>
+    <div class="card pad stack" id="intake">
+      <div class="two">
+        <label class="f"><small>司機進貨物流箱</small><input type="number" inputmode="numeric" min="0" class="mono" id="inBox" placeholder="0"></label>
+        <label class="f"><small>司機進貨裸箱</small><input type="number" inputmode="numeric" min="0" class="mono" id="inBare" placeholder="0"></label>
+      </div>
+      <div class="calc">
+        <div class="row"><span class="grow sub">減 滯留回報</span><span class="mono sub" id="inStay"></span></div>
+        <div class="row res"><span class="grow">進貨量</span><span class="mono" id="inRes"></span></div>
+        <div class="miss" id="inWarn" hidden>滯留比司機進貨還多，請確認數字</div>
+      </div>
+      <button class="btn" id="inCopy"><svg class="ic"><use href="#i-copy"/></svg>複製進貨量</button>
+    </div>
     <p style="margin:12px 0 0"><button class="btn quiet" id="btnReset">重置本店紀錄</button></p>
   </div>
 
@@ -163,6 +195,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
         <button class="btn" id="attLine"><svg class="ic"><use href="#i-share"/></svg>傳到 LINE</button>
       </div>
     </div>
+    <button class="item" id="btnHist" style="border-top:1px solid var(--line)"><span class="grow"><span class="nm">出勤紀錄</span><span class="dl" id="histSum"></span></span><span class="st">查看</span></button>
     <label class="chk" style="border-top:1px solid var(--line)"><input type="checkbox" id="clockOut"><span class="grow">下班打卡，並錄影鎖門至少 2 秒</span></label>
   </div>
 
@@ -245,6 +278,25 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <button class="btn quiet" id="clearDay">清除今天全部紀錄</button>
   </div>
 </dialog>
+<dialog id="dRemind">
+  <div class="sh"><h3 id="rmTitle">截止提醒</h3><button class="icon-btn" data-close aria-label="關閉"><svg class="ic"><use href="#i-x"/></svg></button></div>
+  <div class="stack">
+    <div><div class="sub" id="rmBranch"></div><div class="rm-big mono" id="rmLeft"></div><div id="rmName"></div></div>
+    <div class="sub" id="rmNotes"></div>
+    <button class="btn pri" id="rmDone">已完成，勾選這一步</button>
+    <button class="btn" data-close>知道了</button>
+  </div>
+</dialog>
+
+<dialog id="dHist">
+  <div class="sh"><h3>出勤紀錄</h3><button class="icon-btn" data-close aria-label="關閉"><svg class="ic"><use href="#i-x"/></svg></button></div>
+  <div class="stack">
+    <div class="row"><button class="btn" id="hPrev" aria-label="上個月">上個月</button><strong class="grow mono" id="hMonth" style="text-align:center"></strong><button class="btn" id="hNext" aria-label="下個月">下個月</button></div>
+    <div class="card"><div class="stat"><div><small>總工時</small><b class="mono" id="hTotal"></b></div><div><small>上班天數</small><b class="mono" id="hDays"></b></div></div></div>
+    <div class="card" id="hList"></div>
+    <div class="sub">工時用上下班時間計算；休息時間填數字（分鐘）會扣掉，填「無」不扣</div>
+  </div>
+</dialog>
 <div id="toast" hidden></div>
 
 <script>
@@ -273,12 +325,12 @@ const FLOW = () => [
   {id:'f5', name:'上架店到家包裹(HD)', start:'21:00', deadline:'23:00', optional:true, notes:'沒有店到家(HD)的門市請跳過\n門市內每一顆都要過刷，含店到家(HD)櫃內沒有配送完成的'},
   {id:'f6', name:'打包標準配送包裹', notes:'清空寄件櫃\n如果還有隔日到貨包裹(NDD)，也要打包'},
   {id:'f9', name:'寄件櫃清空', optional:true, notes:''},
-  {id:'f7', name:'上架一般包裹', notes:'裸箱優先上架\n後場滯留先進先出，舊的優先\n優先使用智能上架\n無合適或無材積包裹切換手動，請停留 21 分鐘'},
+  {id:'f7', name:'上架一般包裹', notes:'裸箱優先上架\n後場滯留先進先出，舊的優先\n優先使用智能上架\n無合適或無材積包裹切換手動，請停留 11 分鐘'},
   {id:'f10', name:'包裹重新分配', optional:true, notes:''},
   {id:'f8', name:'門市清潔', notes:'離店前確認門市地板沒有大型垃圾或紙屑'}
 ];
 const timeLabel = f => f.start && f.deadline ? `${f.start}–${f.deadline}` : f.deadline ? f.deadline + ' 前' : f.start ? f.start + ' 後' : '';
-// detail: 'box' = 物流箱／裸箱數量＋一組日期與原因；'each' = 每顆包裹各記日期與原因
+// detail：滯留資料，依日期逐筆記錄物流箱、裸箱（box）或包裹（each）數量與原因
 // stamp: 浮水印加上即時時間；link: 對應的作業流程步驟（該步驟跳過時，這張照片也免拍）
 const ITEMS = () => [
   {id:'in', name:'上班回報（印 TO 單）', stamp:true},
@@ -295,7 +347,7 @@ const ITEMS = () => [
 ];
 const REASONS = ['無合適櫃位', '錯店'];
 const DEFAULTS = () => ({
-  ver: 4, name: '', branches: [], caption: '{日期} {分店} {項目}', showItem: false,
+  ver: 5, name: '', branches: [], caption: '{日期} {分店} {項目}', showItem: false,
   items: ITEMS(),
   flow: FLOW()
 });
@@ -306,12 +358,15 @@ function load(key, fallback) {
 }
 let cfg = load('report.cfg', DEFAULTS());
 let day = load('report.day', newDay());
+let att = (() => { try { return JSON.parse(localStorage.getItem('report.att')) || {}; } catch { return {}; } })();
 function save() {
-  try { localStorage.setItem('report.cfg', JSON.stringify(cfg)); localStorage.setItem('report.day', JSON.stringify(day)); }
+  if (day.start || day.end) att[day.date] = {start: day.start, end: day.end, rest: day.rest};
+  else delete att[day.date];
+  try { localStorage.setItem('report.cfg', JSON.stringify(cfg)); localStorage.setItem('report.day', JSON.stringify(day)); localStorage.setItem('report.att', JSON.stringify(att)); }
   catch { toast('無法儲存，請確認未使用私密瀏覽'); }
 }
 // 舊版設定升級：保留姓名、分店與文字格式，清單換成晚班作業流程版
-const savedVer = (() => { try { const r = JSON.parse(localStorage.getItem('report.cfg')); return r ? r.ver || 1 : 4; } catch { return 4; } })();
+const savedVer = (() => { try { const r = JSON.parse(localStorage.getItem('report.cfg')); return r ? r.ver || 1 : 5; } catch { return 5; } })();
 if (savedVer < 3) {
   const d = DEFAULTS(); cfg.items = d.items; cfg.flow = d.flow; cfg.ver = 3; delete cfg.tasks;
   for (const v of Object.values(day.visits || {})) v.tasks = {};
@@ -336,7 +391,13 @@ if (savedVer < 4) {
     if (d && d.detail) it.detail = d.detail;
     if (d && d.link) it.link = d.link;
   }
-  cfg.ver = 4; save();
+  cfg.ver = 4;
+}
+
+// 第 5 版：上架一般包裹改為停留 11 分鐘
+if (savedVer < 5) {
+  for (const f of cfg.flow) if (f.notes) f.notes = f.notes.replace('停留 21 分鐘', '停留 11 分鐘');
+  cfg.ver = 5; save();
 }
 
 /* ---------- 進離店單照片暫存（IndexedDB） ---------- */
@@ -421,7 +482,7 @@ function render() {
   }
   $('clockIn').checked = day.clockIn; $('clockOut').checked = day.clockOut;
   for (const [id, k] of [['attStart','start'],['attEnd','end'],['attRest','rest']]) if (document.activeElement !== $(id)) $(id).value = day[k];
-  renderAtt(); tick(); refreshCount();
+  renderAtt(); tick(); refreshCount(); renderIntake();
 }
 async function refreshCount() {
   const all = await dbAll();
@@ -433,48 +494,163 @@ function attText() {
   const t = nowTP();
   return `日期：${t.getUTCMonth() + 1}/${t.getUTCDate()}\n姓名：${cfg.name}\n上班時間：${day.start}\n下班時間：${day.end}\n休息時間：${day.rest}`;
 }
-function renderAtt() { $('attText').textContent = attText(); }
+function renderAtt() { $('attText').textContent = attText(); renderHistSum(); }
 function attReady() {
   const valid = t => /^([01]\d|2[0-3])[0-5]\d$/.test(t);
   if (!cfg.name) { toast('請先到設定填姓名'); return false; }
   if (!valid(day.start) || !valid(day.end)) { toast('上下班時間請填 4 位數，例如 1830'); return false; }
   return true;
 }
+// 本店各步驟的時間點（台灣時間毫秒）
+function flowTimes(v) {
+  const [y, mo, d] = day.date.split('-').map(Number);
+  const at = t => { const [h, m] = t.split(':').map(Number); return Date.UTC(y, mo - 1, d, h, m); };
+  return cfg.flow.filter(f => !v.tasks[f.id]).map(f => ({f, start: f.start ? at(f.start) : 0, end: f.deadline ? at(f.deadline) : 0}));
+}
+const REMIND = [0, 10, 30]; // 截止前 30、10 分鐘，以及截止當下
 function tick() {
-  const now = nowTP();
+  const now = nowTP(), t = now.getTime();
   $('clock').textContent = `${md(now)} ${hm(now)}　晚班`;
-  const b = branch(); let html = '';
+  const b = branch(); let html = '', next = null, pop = null;
   if (b) {
     const v = visit(), groups = {};
-    cfg.flow.filter(f => f.deadline && !v.tasks[f.id]).forEach(f => (groups[f.deadline] ||= []).push(f.name));
-    const [y, mo, d] = day.date.split('-').map(Number);
+    for (const x of flowTimes(v)) {
+      if (x.end) {
+        const left = Math.ceil((x.end - t) / 60000);
+        if (!next || x.end < next.end) next = {...x, left};
+        if (left <= 60) (groups[x.f.deadline] ||= {left, names: []}).names.push(x.f.name);
+        const th = REMIND.find(m => left <= m);
+        const key = `${day.current}|${x.f.id}|${th}`;
+        if (th !== undefined && left > -60 && !(day.notified || {})[key] && !pop) pop = {x, left, key, kind: 'end'};
+      }
+      if (x.start && x.start <= t && (!x.end || x.end > t)) {
+        const key = `${day.current}|${x.f.id}|start`;
+        if (!(day.notified || {})[key] && !pop) pop = {x, left: 0, key, kind: 'start'};
+      }
+    }
     for (const time of Object.keys(groups).sort()) {
-      const [h, m] = time.split(':').map(Number);
-      const left = Math.ceil((Date.UTC(y, mo - 1, d, h, m) - now.getTime()) / 60000);
-      if (left > 60) continue;
-      html += `<div class="alert ${left <= 15 ? 'bad' : ''}"><span class="t mono">${time}</span><span class="grow"><b>${left > 0 ? '剩 ' + left + ' 分鐘' : '已超過'}</b>　${esc(groups[time].join('、'))}</span></div>`;
+      const {left, names} = groups[time];
+      html += `<div class="alert ${left <= 15 ? 'bad' : ''}"><span class="t mono">${time}</span><span class="grow"><b>${left > 0 ? '剩 ' + left + ' 分鐘' : '已超過'}</b>　${esc(names.join('、'))}</span></div>`;
     }
   }
   $('alerts').innerHTML = html;
+  const nd = $('nextDl');
+  nd.hidden = !next;
+  if (next) {
+    nd.className = 'nextdl' + (next.left <= 15 ? ' bad' : '');
+    nd.innerHTML = `<span class="mono">${next.f.deadline}　${next.left > 0 ? fmtLeft(next.left) : '已超過'}</span><span class="grow">${esc(next.f.name)}</span>`;
+  }
+  if (pop && !document.hidden && !document.querySelector('dialog[open]')) showRemind(pop);
 }
+const fmtLeft = m => m >= 60 ? `剩 ${Math.floor(m / 60)} 小時 ${m % 60} 分` : `剩 ${m} 分鐘`;
+let remindFlow = null;
+function showRemind(p) {
+  (day.notified ||= {})[p.key] = true; save();
+  const f = p.x.f; remindFlow = f.id;
+  $('rmTitle').textContent = p.kind === 'start' ? '可以開始了' : p.left > 0 ? '截止提醒' : '已經超過截止時間';
+  $('rmBranch').textContent = branch().name;
+  $('rmLeft').textContent = p.kind === 'start' ? `${f.start} 起` : p.left > 0 ? fmtLeft(p.left) : `${f.deadline} 已過`;
+  $('rmLeft').className = 'rm-big mono' + (p.kind === 'end' && p.left <= 10 ? ' bad' : '');
+  $('rmName').textContent = f.name + (f.deadline ? `（${timeLabel(f)}）` : '');
+  $('rmNotes').textContent = (f.notes || '').split('\n').filter(Boolean).join('、');
+  $('dRemind').showModal();
+  beep();
+}
+let audio;
+function beep() {
+  try {
+    audio ||= new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume();
+    [0, 0.25].forEach(d => {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.frequency.value = 880; o.connect(g); g.connect(audio.destination);
+      g.gain.setValueAtTime(0.2, audio.currentTime + d); g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + d + 0.2);
+      o.start(audio.currentTime + d); o.stop(audio.currentTime + d + 0.22);
+    });
+  } catch {}
+}
+// iOS 要有一次點擊才允許播放聲音
+document.addEventListener('touchend', () => { try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {} }, {once: true});
+
+/* ---------- 當日進貨量 ---------- */
+// 進貨量 =（司機進貨物流箱＋裸箱）−（滯留回報的物流箱＋裸箱）
+function intake() {
+  const v = visit(), drv = v.intake || {box: 0, bare: 0};
+  const st = detSum((v.items.stay || {}).detail);
+  return {drv, st, box: drv.box - st.box, bare: drv.bare - st.bare};
+}
+const qtyBB = (box, bare) => `物流箱 ${box}、裸箱 ${bare}`;
+function renderIntake() {
+  if (!branch()) return;
+  const x = intake();
+  for (const [id, k] of [['inBox', 'box'], ['inBare', 'bare']]) if (document.activeElement !== $(id)) $(id).value = x.drv[k] || '';
+  $('inStay').textContent = qtyBB(x.st.box, x.st.bare);
+  $('inRes').textContent = `${qtyBB(x.box, x.bare)}（共 ${x.box + x.bare}）`;
+  $('inWarn').hidden = x.box >= 0 && x.bare >= 0;
+}
+function intakeText() {
+  const x = intake(), now = nowTP();
+  return `${md(now)} ${branch().name} 當日進貨量\n司機進貨：${qtyBB(x.drv.box, x.drv.bare)}\n滯留：${qtyBB(x.st.box, x.st.bare)}\n進貨量：${qtyBB(x.box, x.bare)}（共 ${x.box + x.bare}）`;
+}
+for (const [id, k] of [['inBox', 'box'], ['inBare', 'bare']]) $(id).oninput = e => { const v = visit(); (v.intake ||= {box: 0, bare: 0})[k] = toInt(e.target.value); save(); renderIntake(); };
+$('inCopy').onclick = () => copy(intakeText());
+
+/* ---------- 出勤紀錄 ---------- */
+const restMin = r => { const m = String(r || '').match(/\d+/); return m ? +m[0] : 0; };
+function workMin(a) {
+  if (!/^\d{4}$/.test(a.start || '') || !/^\d{4}$/.test(a.end || '')) return null;
+  const mins = x => +x.slice(0, 2) * 60 + +x.slice(2);
+  let w = mins(a.end) - mins(a.start); if (w < 0) w += 1440;
+  return Math.max(0, w - restMin(a.rest));
+}
+const fmtH = m => `${Math.floor(m / 60)}:${pad(m % 60)}`;
+let histMonth = '';
+function monthTotal(ym) {
+  let sum = 0, days = 0;
+  for (const [d, a] of Object.entries(att)) if (d.startsWith(ym)) { const w = workMin(a); if (w !== null) { sum += w; days++; } }
+  return {sum, days};
+}
+function renderHist() {
+  const [y, m] = histMonth.split('-');
+  $('hMonth').textContent = `${y} 年 ${+m} 月`;
+  const {sum, days} = monthTotal(histMonth);
+  $('hTotal').textContent = fmtH(sum); $('hDays').textContent = days;
+  const rows = Object.keys(att).filter(d => d.startsWith(histMonth)).sort().reverse();
+  $('hList').innerHTML = rows.length ? '<div class="hist hd"><span>日期</span><span>上班</span><span>下班</span><span class="r">工時</span></div>' + rows.map(d => {
+    const a = att[d], w = workMin(a);
+    return `<div class="hist"><span class="mono">${+d.slice(5, 7)}/${+d.slice(8)}</span><span class="mono">${esc(a.start || '—')}</span><span class="mono">${esc(a.end || '—')}</span><span class="mono r">${w === null ? '—' : fmtH(w)}</span></div>`;
+  }).join('') : '<div class="hint">這個月還沒有紀錄</div>';
+}
+function shiftMonth(n) { const [y, m] = histMonth.split('-').map(Number), d = new Date(Date.UTC(y, m - 1 + n, 1)); histMonth = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}`; renderHist(); }
+function renderHistSum() { const {sum, days} = monthTotal(day.date.slice(0, 7)); $('histSum').textContent = `本月 ${days} 天，共 ${fmtH(sum)} 小時`; }
 
 /* ---------- 滯留資料 ---------- */
 const itemCfg = id => cfg.items.find(i => i.id === id) || {};
 const mdOf = v => v ? v.slice(5).replace('-', '/') : '';
-const toInt = v => Math.max(0, Math.min(99, parseInt(v, 10) || 0));
-function blankDet(type) { return type === 'box' ? {box: 0, bare: 0, date: '', reason: REASONS[0]} : {n: 0, pk: []}; }
-function detTotal(type, d) { return type === 'box' ? d.box + d.bare : d.n; }
-function detMissing(type, d) {
-  d = d || blankDet(type);
-  if (!detTotal(type, d)) return false;
-  if (type === 'box') return !d.date || !d.reason;
-  return d.pk.slice(0, d.n).some(p => !p.date || !p.reason);
+const toInt = v => Math.max(0, Math.min(9999, parseInt(v, 10) || 0));
+const unitName = type => type === 'each' ? '包裹' : '裸箱';
+// 舊格式轉成「每個日期一筆」
+function norm(d) {
+  if (!d) return {rows: []};
+  if (Array.isArray(d.rows)) return d;
+  const rows = [];
+  if ('box' in d && 'bare' in d && (d.box || d.bare)) rows.push({date: d.date || '', box: d.box || 0, bare: d.bare || 0, reason: d.reason || REASONS[0]});
+  if (Array.isArray(d.pk)) for (const p of d.pk.slice(0, d.n || 0)) {
+    const r = rows.find(x => x.date === p.date && x.reason === p.reason);
+    if (r) r.bare++; else rows.push({date: p.date || '', box: 0, bare: 1, reason: p.reason || REASONS[0]});
+  }
+  return {rows};
 }
+const newRow = () => ({date: '', box: 0, bare: 0, reason: REASONS[0]});
+const rowFilled = r => r.date || r.box || r.bare;
+const rowOk = r => r.date && (r.box + r.bare) > 0 && r.reason;
+function detSum(d) { return norm(d).rows.filter(rowOk).reduce((a, r) => ({box: a.box + r.box, bare: a.bare + r.bare}), {box: 0, bare: 0}); }
+function detMissing(type, d) { return norm(d).rows.some(r => rowFilled(r) && !rowOk(r)); }
+const qty = (type, box, bare) => [box ? `物流箱 ${box}` : '', bare ? `${unitName(type)} ${bare}` : ''].filter(Boolean).join('、');
 function detText(type, d) {
-  d = d || blankDet(type);
-  if (!detTotal(type, d)) return '滯留：0';
-  if (type === 'box') return `滯留：物流箱 ${d.box}、裸箱 ${d.bare}\n物流箱日期：${mdOf(d.date)}\n滯留原因：${d.reason}`;
-  return `滯留：${d.n} 顆\n` + d.pk.slice(0, d.n).map((p, i) => `${i + 1}. ${mdOf(p.date)} ${p.reason}`).join('\n');
+  const rows = norm(d).rows.filter(rowOk), t = detSum(d);
+  if (!rows.length) return '滯留：0';
+  return `滯留：${qty(type, t.box, t.bare)}\n` + rows.slice().sort((a, b) => a.date < b.date ? -1 : 1).map(r => `${mdOf(r.date)} ${qty(type, r.box, r.bare)} ${r.reason}`).join('\n');
 }
 const reasonSel = (val, attrs) => `<select ${attrs} aria-label="滯留原因">${REASONS.map(r => `<option ${r === val ? 'selected' : ''}>${r}</option>`).join('')}</select>`;
 function renderDet(box, branchId, itemId) {
@@ -483,46 +659,50 @@ function renderDet(box, branchId, itemId) {
 function renderDetInner(box, branchId, itemId) {
   const type = itemCfg(itemId).detail, el = $(box);
   if (!type || !branchId) { el.innerHTML = ''; return; }
-  const r = day.visits[branchId].items[itemId] || {}, d = r.detail || blankDet(type);
-  const at = `data-b="${branchId}" data-item="${itemId}"`;
-  let h = `<div class="det" data-box="${box}">`;
-  if (type === 'box') {
-    h += `<div class="two"><label class="f"><small>滯留物流箱</small><input type="number" inputmode="numeric" min="0" class="mono" ${at} data-d="box" value="${d.box || ''}" placeholder="0"></label><label class="f"><small>滯留裸箱</small><input type="number" inputmode="numeric" min="0" class="mono" ${at} data-d="bare" value="${d.bare || ''}" placeholder="0"></label></div>`;
-    if (detTotal(type, d)) h += `<div class="two"><label class="f"><small>物流箱日期</small><input type="date" class="mono" ${at} data-d="date" value="${d.date}"></label><label class="f"><small>滯留原因</small>${reasonSel(d.reason, at + ' data-d="reason"')}</label></div>`;
-  } else {
-    h += `<label class="f"><small>滯留包裹數</small><input type="number" inputmode="numeric" min="0" class="mono" ${at} data-d="n" value="${d.n || ''}" placeholder="0"></label>`;
-    for (let i = 0; i < d.n; i++) {
-      const p = d.pk[i] || {date: '', reason: REASONS[0]};
-      h += `<div class="pk"><span class="mono">${i + 1}</span><input type="date" class="mono" ${at} data-d="pdate" data-i="${i}" value="${p.date}" aria-label="第 ${i + 1} 顆日期">${reasonSel(p.reason, at + ` data-d="preason" data-i="${i}"`)}</div>`;
-    }
-  }
-  if (detMissing(type, d)) h += '<div class="miss">有滯留，請填日期和原因</div>';
+  const r = day.visits[branchId].items[itemId] || {}, d = norm(r.detail);
+  const at = `data-b="${branchId}" data-item="${itemId}"`, t = detSum(d);
+  let h = `<div class="det" data-box="${box}"><div class="row"><span class="ttl grow">滯留</span><span class="sub mono" data-sum>${d.rows.some(rowOk) ? qty(type, t.box, t.bare) : '無滯留'}</span></div>`;
+  d.rows.forEach((x, i) => {
+    h += `<div class="drow"><div class="row"><label class="f grow"><small>物流箱日期</small><input type="date" class="mono" ${at} data-d="date" data-i="${i}" value="${x.date}"></label><button type="button" class="btn quiet" data-del-row="${i}" ${at}>刪除</button></div>
+      <div class="three"><label class="f"><small>物流箱</small><input type="number" inputmode="numeric" min="0" class="mono" ${at} data-d="box" data-i="${i}" value="${x.box || ''}" placeholder="0"></label><label class="f"><small>${unitName(type)}</small><input type="number" inputmode="numeric" min="0" class="mono" ${at} data-d="bare" data-i="${i}" value="${x.bare || ''}" placeholder="0"></label><label class="f"><small>原因</small>${reasonSel(x.reason, at + ` data-d="reason" data-i="${i}"`)}</label></div></div>`;
+  });
+  h += `<button type="button" class="btn" data-add-row ${at}>新增日期</button>`;
+  if (detMissing(type, d)) h += '<div class="miss">每個日期都要填日期和數量</div>';
   el.innerHTML = h + '</div>';
 }
-let detBusy = false;
+let detBusy = false, recomposeTimer;
+function detRec(b, item) {
+  const rec = day.visits[b].items[item] || (day.visits[b].items[item] = {saved: false, sent: false});
+  rec.detail = norm(rec.detail); return rec;
+}
+function detChanged(box, b, item, rec, relayout) {
+  save(); renderIntake();
+  if (box === 'prevDet' && shot && shot.branchId === b && shot.itemId === item) {
+    rec.saved = rec.sent = false;
+    clearTimeout(recomposeTimer); recomposeTimer = setTimeout(() => { compose(); render(); }, 300);
+  }
+  if (relayout) return renderDet(box, b, item);
+  // 不重畫整塊，只更新合計與提示，避免輸入時跳掉
+  const type = itemCfg(item).detail, el = $(box), t = detSum(rec.detail);
+  const sum = el.querySelector('[data-sum]'); if (sum) sum.textContent = rec.detail.rows.some(rowOk) ? qty(type, t.box, t.bare) : '無滯留';
+  if (!!el.querySelector('.miss') !== detMissing(type, rec.detail)) renderDet(box, b, item);
+}
 function onDet(e) {
   const t = e.target, f = t.dataset.d; if (!f || detBusy || !t.isConnected) return;
-  const {b, item} = t.dataset, type = itemCfg(item).detail;
-  const rec = day.visits[b].items[item] || (day.visits[b].items[item] = {saved: false, sent: false});
-  const d = rec.detail || (rec.detail = blankDet(type));
-  const relayout = ['box', 'bare', 'n'].includes(f);
-  const before = detTotal(type, d);
-  if (f === 'box' || f === 'bare' || f === 'n') d[f] = toInt(t.value);
-  else if (f === 'date' || f === 'reason') d[f] = t.value;
-  else { const p = d.pk[+t.dataset.i] || (d.pk[+t.dataset.i] = {date: '', reason: REASONS[0]}); p[f === 'pdate' ? 'date' : 'reason'] = t.value; }
-  if (type === 'each') while (d.pk.length < d.n) d.pk.push({date: '', reason: REASONS[0]});
-  save();
-  const box = t.closest('.det').dataset.box;
-  // 數量改變才重畫，避免輸入時跳掉
-  if (relayout && (type === 'each' || !before !== !detTotal(type, d))) {
-    renderDet(box, b, item);
-    const again = $(box).querySelector(`[data-d="${f}"]`);
-    if (again && e.type === 'input') { again.focus(); const n = again.value.length; try { again.setSelectionRange(n, n); } catch {} }
-  } else {
-    const m = $(box).querySelector('.miss');
-    if (!!m !== detMissing(type, d)) renderDet(box, b, item);
-  }
+  const {b, item} = t.dataset, rec = detRec(b, item), row = rec.detail.rows[+t.dataset.i];
+  if (!row) return;
+  row[f] = f === 'box' || f === 'bare' ? toInt(t.value) : t.value;
+  detChanged(t.closest('.det').dataset.box, b, item, rec, false);
 }
+function onDetClick(e) {
+  const btn = e.target.closest('[data-add-row],[data-del-row]'); if (!btn) return;
+  const {b, item} = btn.dataset, rec = detRec(b, item), box = btn.closest('.det').dataset.box;
+  if (btn.hasAttribute('data-add-row')) rec.detail.rows.push(newRow());
+  else rec.detail.rows.splice(+btn.dataset.delRow, 1);
+  detChanged(box, b, item, rec, true);
+  if (btn.hasAttribute('data-add-row')) { const ins = $(box).querySelectorAll('[data-d="date"]'); if (ins.length) ins[ins.length - 1].focus(); }
+}
+for (const id of ['shootDet', 'prevDet']) $(id).addEventListener('click', onDetClick);
 for (const id of ['shootDet', 'prevDet']) { $(id).addEventListener('input', onDet); $(id).addEventListener('change', onDet); }
 $('shootItem').onchange = () => renderDet('shootDet', day.current, $('shootItem').value);
 
@@ -593,7 +773,7 @@ function recordAttendance() {
   if (shot.itemId === 'in' && !day.start) day.start = t;
   if (shot.itemId === 'out' && !day.endManual) day.end = t;
 }
-function drawWatermark(ctx, w, h, lines) {
+function drawWatermark(ctx, w, h, lines, top) {
   const base = Math.min(w, h);
   let size = Math.round(base * 0.048);
   const font = () => ctx.font = `700 ${size}px -apple-system,"PingFang TC","Noto Sans CJK TC",sans-serif`;
@@ -603,7 +783,7 @@ function drawWatermark(ctx, w, h, lines) {
   while (width() + size + margin*2 > w && size > 10) { size--; font(); }
   const padX = size * 0.5, lh = size * 1.35;
   const bw = width() + padX*2, bh = lh*lines.length + size*0.35;
-  const x = margin, y = h - margin - bh;
+  const x = margin, y = top ? margin : h - margin - bh;
   ctx.fillStyle = 'rgba(255,255,255,0.65)';
   ctx.fillRect(x, y, bw, bh);
   ctx.fillStyle = '#000'; ctx.textBaseline = 'middle';
@@ -624,6 +804,8 @@ function compose() {
   const lines = [itemCfg(s.itemId).stamp ? `${md(s.time)} ${b} 晚 ${hm(s.time)}` : `${md(s.time)} ${b} 晚`];
   if (cfg.showItem) lines.push(it);
   drawWatermark(ctx, c.width, c.height, lines);
+  const det = itemCfg(s.itemId).detail;
+  if (det) { const r = day.visits[s.branchId].items[s.itemId] || {}; drawWatermark(ctx, c.width, c.height, detText(det, r.detail).split('\n'), true); }
   c.toBlob(blob => {
     if (mine !== seq) return;
     if (!blob) return toast('合成失敗，請重試');
@@ -751,6 +933,11 @@ function mergeDraw(picked) {
   }, 'image/jpeg', 0.9);
 }
 $('btnMerge').onclick = openMerge;
+$('btnHist').onclick = () => { histMonth = day.date.slice(0, 7); renderHist(); $('dHist').showModal(); };
+$('hPrev').onclick = () => shiftMonth(-1);
+$('hNext').onclick = () => shiftMonth(1);
+$('rmDone').onclick = () => { if (remindFlow) { visit().tasks[remindFlow] = true; save(); } $('dRemind').close(); render(); };
+$('nextDl').onclick = () => $('tasks').scrollIntoView({block: 'start'});
 $('mSrc').onchange = e => {
   const k = e.target.dataset.key; if (!k) return;
   M.sel = e.target.checked ? [...M.sel, k] : M.sel.filter(x => x !== k);
