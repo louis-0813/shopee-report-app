@@ -850,9 +850,9 @@ async function share(flag) {
   const r = day.visits[s.branchId] && day.visits[s.branchId].items[s.itemId];
   if (!r) return;
   r[flag] = true;
-  // 有對應流程步驟的照片，存相簿和傳 LINE 都做完就順便勾掉那一步
+  // 有對應流程步驟的照片，存相簿或傳 LINE 任一步做完就順便勾掉那一步
   const link = itemCfg(s.itemId).link, v = day.visits[s.branchId];
-  if (link && isDone(r) && !v.tasks[link] && cfg.flow.some(f => f.id === link)) { v.tasks[link] = true; toast('已一併勾選作業流程'); }
+  if (link &&!v.tasks[link] && cfg.flow.some(f => f.id === link)) { v.tasks[link] = true; toast('已一併勾選作業流程'); }
   save(); render(); updatePreview();
 }
 function closePreview() {
