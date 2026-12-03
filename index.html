@@ -508,6 +508,7 @@ function flowTimes(v) {
   return cfg.flow.filter(f => !v.tasks[f.id]).map(f => ({f, start: f.start ? at(f.start) : 0, end: f.deadline ? at(f.deadline) : 0}));
 }
 const REMIND = [0, 10, 30]; // 截止前 30、10 分鐘，以及截止當下
+const STALE = 60; // 超過截止幾分鐘後不再提醒、不再顯示
 function tick() {
   const now = nowTP(), t = now.getTime();
   $('clock').textContent = `${md(now)} ${hm(now)}　晚班`;
@@ -517,11 +518,12 @@ function tick() {
     for (const x of flowTimes(v)) {
       if (x.end) {
         const left = Math.ceil((x.end - t) / 60000);
+        if (left <= -STALE) continue; // 超過截止 1 小時就不再顯示，避免紅框一直堆著
         if (!next || x.end < next.end) next = {...x, left};
         if (left <= 60) (groups[x.f.deadline] ||= {left, names: []}).names.push(x.f.name);
         const th = REMIND.find(m => left <= m);
         const key = `${day.current}|${x.f.id}|${th}`;
-        if (th !== undefined && left > -60 && !(day.notified || {})[key] && !pop) pop = {x, left, key, kind: 'end'};
+        if (th !== undefined &&!(day.notified || {})[key] && !pop) pop = {x, left, key, kind: 'end'};
       }
       if (x.start && x.start <= t && (!x.end || x.end > t)) {
         const key = `${day.current}|${x.f.id}|start`;
@@ -767,10 +769,13 @@ async function handleFile(input, fromAlbum) {
   if (!$('dPreview').open) $('dPreview').showModal();
   compose();
 }
+// 照片時間不在今天這個班（以凌晨 5 點換日），多半是選錯照片
+const notToday = s => ymd(new Date(s.time.getTime() - 5 * 3600e3)) !== workDay();
 function recordAttendance() {
-  if (shot.needConfirm) return;
+  if (shot.needConfirm || notToday(shot)) return;
   const t = pad(shot.time.getUTCHours()) + pad(shot.time.getUTCMinutes());
-  if (shot.itemId === 'in' && !day.start) day.start = t;
+  // 上班時間取第一家的上班回報；同一家重拍或改時間會跟著更新，手動填過就不動
+  if (shot.itemId === 'in' && !day.startManual && (!day.start || day.startFrom === shot.branchId)) { day.start = t; day.startFrom = shot.branchId; }
   if (shot.itemId === 'out' && !day.endManual) day.end = t;
 }
 function drawWatermark(ctx, w, h, lines, top) {
@@ -824,7 +829,9 @@ function updatePreview() {
   const r = day.visits[shot.branchId].items[shot.itemId] || {};
   $('psave').textContent = r.saved ? '已存相簿' : '1 存到相簿';
   $('pline').textContent = r.sent ? '已傳 LINE' : '2 傳到 LINE';
-  $('pwarn').innerHTML = (shot.needConfirm ? '<div class="alert bad" style="margin:0 0 12px">這張照片沒有拍攝時間，目前填的是現在時間，請確認或修改</div>' : '') + `<div class="sub" style="margin-bottom:8px">${esc(shotInfo().b)}</div>`;
+  const stale = !shot.needConfirm && notToday(shot);
+  $('pwarn').innerHTML = (shot.needConfirm ? '<div class="alert bad" style="margin:0 0 12px">這張照片沒有拍攝時間，目前填的是現在時間，請確認或修改</div>' : '')
+    + (stale ? `<div class="alert bad" style="margin:0 0 12px">這張照片是 ${md(shot.time)} 拍的，不是今天，請確認有沒有選錯</div>` : '') +`<div class="sub" style="margin-bottom:8px">${esc(shotInfo().b)}</div>`;
 }
 async function shareFile(f) {
   if (navigator.canShare && navigator.canShare({files: [f]})) {
@@ -842,7 +849,11 @@ async function share(flag) {
   if (!ok || (ok === 'dl' && flag === 'sent')) return;
   const r = day.visits[s.branchId] && day.visits[s.branchId].items[s.itemId];
   if (!r) return;
-  r[flag] = true; save(); render(); updatePreview();
+  r[flag] = true;
+  // 有對應流程步驟的照片，存相簿和傳 LINE 都做完就順便勾掉那一步
+  const link = itemCfg(s.itemId).link, v = day.visits[s.branchId];
+  if (link && isDone(r) && !v.tasks[link] && cfg.flow.some(f => f.id === link)) { v.tasks[link] = true; toast('已一併勾選作業流程'); }
+  save(); render(); updatePreview();
 }
 function closePreview() {
   $('dPreview').close();
@@ -1036,7 +1047,7 @@ $('btnReset').onclick = () => {
 $('clearDay').onclick = () => { if (confirm('確定清除今天全部紀錄？')) { resetDay(); $('dSettings').close(); } };
 $('clockIn').onchange = e => { day.clockIn = e.target.checked; save(); };
 $('clockOut').onchange = e => { day.clockOut = e.target.checked; save(); };
-$('attStart').oninput = e => { day.start = e.target.value.trim(); save(); renderAtt(); };
+$('attStart').oninput = e => { day.start = e.target.value.trim(); day.startManual = !!day.start; save(); renderAtt(); };
 $('attEnd').oninput = e => { day.end = e.target.value.trim(); day.endManual = !!day.end; save(); renderAtt(); };
 $('attRest').oninput = e => { day.rest = e.target.value.trim(); save(); renderAtt(); };
 $('attCopy').onclick = () => { if (attReady()) copy(attText()); };
