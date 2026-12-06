@@ -37,8 +37,25 @@ h2{font-size:13px;font-weight:500;color:var(--sub);margin:28px 0 8px;display:fle
 h2 .mono{color:var(--mute)}
 .card{background:var(--s1);border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .slots{display:flex;gap:4px;margin:0 0 12px}
-.slots i{flex:1;height:4px;border-radius:2px;background:var(--slot);transition:background-color .2s var(--ease)}
-.slots i.on{background:var(--acc)}
+.slots i{flex:1;height:4px;border-radius:2px;background:var(--slot);position:relative;overflow:hidden}
+.slots i::after{content:"";position:absolute;inset:0;background:var(--acc);transform:scaleX(0);transform-origin:left;transition:transform .4s var(--ease);transition-delay:var(--d,0ms)}
+.slots i.on::after{transform:scaleX(1)}
+.ov{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
+.ov>div{background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+.ov small{display:block;font-size:12px;line-height:16px;color:var(--mute)}
+.ov b{display:block;font-size:28px;line-height:36px;font-weight:600;margin-top:4px}
+.ov b .u{font-size:14px;font-weight:400;color:var(--mute);margin-left:4px}
+.ov>div>span{display:block;font-size:12px;line-height:16px;color:var(--mute);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chart{padding:16px}
+.chart .plot{position:relative;height:120px;display:flex;align-items:flex-end;gap:2px;border-bottom:1px solid var(--line)}
+.chart .plot::before{content:"";position:absolute;left:0;right:0;top:0;border-top:1px dashed var(--line)}
+.chart .max{position:absolute;right:0;top:-18px;font-size:11px;color:var(--mute)}
+.chart .bar{flex:1;min-width:0;height:var(--h);background:var(--slot);border-radius:3px 3px 1px 1px;transform:scaleY(0);transform-origin:bottom;transition:transform .5s var(--ease);transition-delay:var(--d,0ms)}
+.chart.in .bar{transform:scaleY(1)}
+.chart .bar.has{background:var(--mute)}
+.chart .bar.now{background:var(--acc)}
+.chart .ax{display:flex;gap:2px;margin-top:6px}
+.chart .ax span{flex:1;min-width:0;font-size:11px;color:var(--mute);text-align:center;overflow:visible;white-space:nowrap}
 .item{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 16px;text-align:left;border-bottom:1px solid var(--line);transition:background-color .15s var(--ease)}
 .item:last-child{border-bottom:0}
 .item:active{background:var(--s2)}
@@ -87,7 +104,7 @@ label.f>small{display:block;font-size:12px;color:var(--mute);margin-bottom:4px}
 .alert.bad .t,.alert.bad b{color:var(--bad)}
 .alert b{font-weight:500}
 .hint{padding:16px;color:var(--sub);font-size:14px}
-#todayShift{margin-top:16px}
+#todayShift{margin-top:12px}
 .chips button .ord{font-size:12px;color:var(--mute)}
 .chips button.on .ord{color:inherit;opacity:.7}
 .wk{display:flex;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);align-items:baseline}
@@ -167,11 +184,18 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 </header>
 <main>
   <div id="alerts"></div>
+  <div class="ov" id="overview" hidden>
+    <div><small>完成分店</small><b class="mono" id="ovStore"></b><span id="ovStoreSub"></span></div>
+    <div><small>今日進貨</small><b class="mono" id="ovIn"></b><span id="ovInSub"></span></div>
+    <div><small>今日滯留</small><b class="mono" id="ovStay"></b><span id="ovStaySub"></span></div>
+    <div><small>本月工時</small><b class="mono" id="ovHour"></b><span id="ovHourSub"></span></div>
+  </div>
   <div class="card" id="todayShift" hidden><button class="item" id="btnWeek"><span class="grow"><span class="nm" id="tsMain"></span><span class="dl" id="tsSub"></span></span><span class="st">本週班表</span></button></div>
   <div id="setupHint" class="card hint" hidden>第一次使用，請按右上角設定，填入姓名並新增分店，例如「鳳山 北昌」</div>
   <div id="visit" hidden>
     <div class="card hint" id="schedNote" hidden style="margin-top:16px"></div>
     <h2><span>作業流程</span><span class="mono" id="flowProg"></span></h2>
+    <div class="slots" id="flowSlots"></div>
     <div class="card" id="tasks"></div>
 
     <h2><span>拍照回報清單</span><span class="mono" id="progress"></span></h2>
@@ -306,6 +330,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <div class="stack">
     <div class="row"><button class="btn" id="hPrev" aria-label="上個月">上個月</button><strong class="grow mono" id="hMonth" style="text-align:center"></strong><button class="btn" id="hNext" aria-label="下個月">下個月</button></div>
     <div class="card"><div class="stat"><div><small>總工時</small><b class="mono" id="hTotal"></b></div><div><small>上班天數</small><b class="mono" id="hDays"></b></div></div></div>
+    <div class="card chart" id="hChart"></div>
     <div class="card" id="hList"></div>
     <div class="sub">工時用上下班時間計算；休息時間填數字（分鐘）會扣掉，填「無」不扣</div>
   </div>
@@ -541,6 +566,43 @@ function openWeek() {
   $('dWeek').showModal();
 }
 
+/* ---------- 進度條：只切換狀態，讓填滿有動畫 ---------- */
+function setSlots(id, states) {
+  const el = $(id);
+  if (el.children.length !== states.length) {
+    el.innerHTML = states.map((_, i) => `<i style="--d:${i * 40}ms"></i>`).join('');
+    requestAnimationFrame(() => requestAnimationFrame(() => setSlots(id, states)));
+    return;
+  }
+  [...el.children].forEach((x, i) => x.classList.toggle('on', states[i]));
+}
+
+/* ---------- 今日總覽 ---------- */
+function intakeOf(v) {
+  const drv = v.intake || {box: 0, bare: 0}, st = detSum((v.items.stay || {}).detail);
+  return {drv, st, box: drv.box - st.box, bare: drv.bare - st.bare};
+}
+// 今天要跑的分店：有班表就照班表，沒有就算今天點進去有紀錄的
+function todayBranchIds() {
+  const ts = todayShift();
+  if (ts && !ts.off) return ts.branches.map(x => (schedBranch(x) || {}).id).filter(Boolean);
+  return cfg.branches.filter(b => { const v = day.visits[b.id]; return v && (Object.keys(v.items || {}).length || Object.keys(v.tasks || {}).some(k => v.tasks[k] === true) || v.intake || v.locked); }).map(b => b.id);
+}
+function renderOverview() {
+  $('overview').hidden = !cfg.branches.length;
+  if (!cfg.branches.length) return;
+  const ids = todayBranchIds(), done = ids.filter(id => (day.visits[id] || {}).locked).length;
+  $('ovStore').innerHTML = ids.length ? `${done}<span class="u">/ ${ids.length}</span>` : '—';
+  const next = cfg.branches.find(b => b.id === ids.find(id => !(day.visits[id] || {}).locked));
+  $('ovStoreSub').textContent = !ids.length ? '還沒開始' : next ? '下一家 ' + next.name : '全部離店';
+  let ib = 0, ir = 0, sb = 0, sr = 0;
+  for (const id of ids) { const v = day.visits[id]; if (!v) continue; const x = intakeOf(v); if (v.intake) { ib += x.box; ir += x.bare; } sb += x.st.box; sr += x.st.bare; }
+  $('ovIn').textContent = ib + ir; $('ovInSub').textContent = `物流箱 ${ib}、裸箱 ${ir}`;
+  $('ovStay').textContent = sb + sr; $('ovStaySub').textContent = `物流箱 ${sb}、裸箱 ${sr}`;
+  const {sum, days} = monthTotal(day.date.slice(0, 7));
+  $('ovHour').textContent = fmtH(sum); $('ovHourSub').textContent = `${+day.date.slice(5, 7)} 月，${days} 天`;
+}
+
 /* ---------- 主畫面 ---------- */
 function render() {
   rollDay();
@@ -565,7 +627,8 @@ function render() {
       return `<label class="step ${st ? 'done' : ''}"><input type="checkbox" data-task="${f.id}" ${st === true ? 'checked' : ''} ${skip ? 'disabled' : ''}><span class="grow"><span class="nm"><span class="idx mono">${pad(k + 1)}</span><span>${esc(f.name)}</span></span>${notes}</span><span class="side"><span class="tm mono">${skip ? '已跳過' : timeLabel(f)}</span>${f.optional && st !== true ? `<button type="button" class="skip" data-skip="${f.id}">${skip ? '復原' : '跳過'}</button>` : ''}</span></label>`;
     }).join('');
     $('progress').textContent = `${n} / ${cfg.items.length}`;
-    $('slots').innerHTML = cfg.items.map(i => `<i class="${itemDone(i, v) ? 'on' : ''}"></i>`).join('');
+    setSlots('slots', cfg.items.map(i => itemDone(i, v)));
+    setSlots('flowSlots', cfg.flow.map(f => !!v.tasks[f.id]));
     $('items').innerHTML = cfg.items.map((it, k) => {
       const r = v.items[it.id], done = itemDone(it, v);
       const [cls, label] = linkSkipped(it, v) ? ['', '已跳過'] : done ? ['', ic('check') + '完成'] : !r ? ['','未拍'] : r.sent ? ['part','待存相簿'] : r.saved ? ['part','待傳 LINE'] : ['part','已拍'];
@@ -574,7 +637,7 @@ function render() {
   }
   $('clockIn').checked = day.clockIn; $('clockOut').checked = day.clockOut;
   for (const [id, k] of [['attStart','start'],['attEnd','end'],['attRest','rest']]) if (document.activeElement !== $(id)) $(id).value = day[k];
-  renderAtt(); tick(); refreshCount(); renderIntake(); renderSched();
+  renderAtt(); tick(); refreshCount(); renderIntake(); renderSched(); renderOverview();
 }
 async function refreshCount() {
   const all = await dbAll();
@@ -686,7 +749,7 @@ function intakeText() {
   const x = intake(), now = nowTP();
   return `${md(now)} ${branch().name} 當日進貨量\n司機進貨：${qtyBB(x.drv.box, x.drv.bare)}\n滯留：${qtyBB(x.st.box, x.st.bare)}\n進貨量：${qtyBB(x.box, x.bare)}（共 ${x.box + x.bare}）`;
 }
-for (const [id, k] of [['inBox', 'box'], ['inBare', 'bare']]) $(id).oninput = e => { const v = visit(); (v.intake ||= {box: 0, bare: 0})[k] = toInt(e.target.value); save(); renderIntake(); };
+for (const [id, k] of [['inBox', 'box'], ['inBare', 'bare']]) $(id).oninput = e => { const v = visit(); (v.intake ||= {box: 0, bare: 0})[k] = toInt(e.target.value); save(); renderIntake(); renderOverview(); };
 $('inCopy').onclick = () => copy(intakeText());
 
 /* ---------- 出勤紀錄 ---------- */
@@ -709,14 +772,28 @@ function renderHist() {
   $('hMonth').textContent = `${y} 年 ${+m} 月`;
   const {sum, days} = monthTotal(histMonth);
   $('hTotal').textContent = fmtH(sum); $('hDays').textContent = days;
+  renderChart();
   const rows = Object.keys(att).filter(d => d.startsWith(histMonth)).sort().reverse();
   $('hList').innerHTML = rows.length ? '<div class="hist hd"><span>日期</span><span>上班</span><span>下班</span><span class="r">工時</span></div>' + rows.map(d => {
     const a = att[d], w = workMin(a);
     return `<div class="hist"><span class="mono">${+d.slice(5, 7)}/${+d.slice(8)}</span><span class="mono">${esc(a.start || '—')}</span><span class="mono">${esc(a.end || '—')}</span><span class="mono r">${w === null ? '—' : fmtH(w)}</span></div>`;
   }).join('') : '<div class="hint">這個月還沒有紀錄</div>';
 }
+// 每天一條，今天用強調色，有上班的灰色，沒上班的淡色
+function renderChart() {
+  const [y, m] = histMonth.split('-').map(Number), n = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const vals = Array.from({length: n}, (_, i) => { const a = att[`${histMonth}-${pad(i + 1)}`]; const w = a ? workMin(a) : null; return w || 0; });
+  const top = Math.max(480, ...vals), topH = Math.ceil(top / 60);
+  const scale = topH * 60, el = $('hChart');
+  el.classList.remove('in');
+  el.innerHTML = `<div class="plot"><span class="max mono">${topH} 小時</span>${vals.map((w, i) => {
+    const d = `${histMonth}-${pad(i + 1)}`;
+    return `<i class="bar ${w ? 'has' : ''} ${d === day.date ? 'now' : ''}" style="--h:${w ? Math.max(4, w / scale * 100) : 2}%;--d:${i * 12}ms" title="${m}/${i + 1} ${w ? fmtH(w) : '休'}"></i>`;
+  }).join('')}</div><div class="ax">${vals.map((_, i) => `<span class="mono">${[1, 8, 15, 22, 29].includes(i + 1) ? i + 1 : ''}</span>`).join('')}</div>`;
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
+}
 function shiftMonth(n) { const [y, m] = histMonth.split('-').map(Number), d = new Date(Date.UTC(y, m - 1 + n, 1)); histMonth = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}`; renderHist(); }
-function renderHistSum() { const {sum, days} = monthTotal(day.date.slice(0, 7)); $('histSum').textContent = `本月 ${days} 天，共 ${fmtH(sum)} 小時`; }
+function renderHistSum() { const {sum, days} = monthTotal(day.date.slice(0, 7)); $('histSum').textContent = `本月 ${days} 天，共 ${fmtH(sum)} 小時`; if (cfg.branches.length) renderOverview(); }
 
 /* ---------- 滯留資料 ---------- */
 const itemCfg = id => cfg.items.find(i => i.id === id) || {};
@@ -770,7 +847,7 @@ function detRec(b, item) {
   rec.detail = norm(rec.detail); return rec;
 }
 function detChanged(box, b, item, rec, relayout) {
-  save(); renderIntake();
+  save(); renderIntake(); renderOverview();
   if (box === 'prevDet' && shot && shot.branchId === b && shot.itemId === item) {
     rec.saved = rec.sent = false;
     clearTimeout(recomposeTimer); recomposeTimer = setTimeout(() => { compose(); render(); }, 300);
