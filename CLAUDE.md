@@ -5,6 +5,8 @@
 ## 檔案與部署
 - `index.html`：整個 App（HTML、CSS、JS 都在這一個檔案，沒有建置步驟、沒有外部套件）
 - `apple-touch-icon.png`：主畫面圖示
+- `schedule.json`：本週班表（App 讀取），`schedule.ics`：行事曆訂閱檔，`schedule-history.json`：最近 10 週的班（產生 ics 用）
+- `tools/build_schedule.py`：把一週班表 JSON 寫成上面三個檔案，用法寫在檔案開頭
 - 部署：GitHub Pages，main 分支根目錄。push 後 1–2 分鐘生效
 - commit 訊息用版本號，例如 `v3.1.5`，之後依序往上加
 
@@ -26,6 +28,7 @@
   - `tasks[流程id]` 為 `true`（完成）或 `'skip'`
   - `intake = {box, bare}`：司機進貨數
   - `notified`：已跳過的提醒
+- `localStorage['report.sched']`：上次讀到的 `schedule.json`，離線時用
 - `localStorage['report.att']`：出勤歷史，key 是日期，`{start, end, rest}`，時間是 4 位數如 `1830`
 - IndexedDB `report-photos`：當天上班回報、離店回報的浮水印照片，給進離店單合成用，換日清除
 
@@ -40,6 +43,13 @@
 - 出勤回報：固定格式文字可複製或傳 LINE；出勤紀錄可看每月總工時（休息時間填分鐘數會扣除）
 - 進離店單合成：2–4 張照片，每種張數兩種版面
 - 離店時提醒鎖門錄影 2 秒，並列出未完成項目
+
+## 班表
+- 店長每週日下午在 LINE 群組相簿貼下週班表（Excel 截圖，橫列是人名、直欄是日期，格子寫「分店/分店」和時間）。LINE 相簿沒有 API，使用者手動把圖存到 Google 雲端硬碟「蝦皮班表」資料夾（帳號 a0975865749）
+- 每週日晚上由 Claude 排程任務讀最新的圖，只抽出本人那一列，跑 `tools/build_schedule.py` 後 commit「班表 M/D–M/D」並 push。`schedule.json` 不放姓名
+- 表頭「包裹重新分配門市」→ `redistribute`，「沒有隔日到貨門市」→ `no_ndd`；臨時加班放 `extra`
+- App 開啟或回到前景時抓 `schedule.json`：今天有班就自動新增缺少的分店（名稱「區域 簡稱」）、沒選分店時切到第一間、分店列依班表順序排並標號；不在 `redistribute` 的分店第一次進入時自動跳過流程 f10（包裹重新分配），可按復原
+- 「本週班表」視窗可用 webcal 訂閱 `schedule.ics` 到 iPhone 行事曆
 
 ## 晚班作業流程（預設）
 1. 打包隔日到貨(NDD)、無包裝隔日到貨包裹(FBS)，20:00 前，務必完成

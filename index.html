@@ -87,6 +87,17 @@ label.f>small{display:block;font-size:12px;color:var(--mute);margin-bottom:4px}
 .alert.bad .t,.alert.bad b{color:var(--bad)}
 .alert b{font-weight:500}
 .hint{padding:16px;color:var(--sub);font-size:14px}
+#todayShift{margin-top:16px}
+.chips button .ord{font-size:12px;color:var(--mute)}
+.chips button.on .ord{color:inherit;opacity:.7}
+.wk{display:flex;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);align-items:baseline}
+.wk:last-child{border-bottom:0}
+.wk .d{width:88px;flex:none;font-size:14px;color:var(--sub)}
+.wk.off .b{color:var(--mute)}
+.wk.today{background:var(--s2)}
+.wk.today .d,.wk.today .b{color:var(--ink);font-weight:500}
+.wk .t{display:block;font-size:13px;color:var(--mute)}
+#schedNote .note{display:block}
 pre{margin:0;white-space:pre-wrap;font-size:14px;line-height:22px;background:var(--s2);border-radius:10px;padding:12px}
 .sub{color:var(--mute);font-size:13px}
 #fab{position:fixed;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:8;width:64px;height:64px;border-radius:32px;background:var(--acc);color:var(--on-acc);display:grid;place-items:center;box-shadow:0 4px 16px rgba(0,0,0,.22)}
@@ -156,8 +167,10 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 </header>
 <main>
   <div id="alerts"></div>
+  <div class="card" id="todayShift" hidden><button class="item" id="btnWeek"><span class="grow"><span class="nm" id="tsMain"></span><span class="dl" id="tsSub"></span></span><span class="st">本週班表</span></button></div>
   <div id="setupHint" class="card hint" hidden>第一次使用，請按右上角設定，填入姓名並新增分店，例如「鳳山 北昌」</div>
   <div id="visit" hidden>
+    <div class="card hint" id="schedNote" hidden style="margin-top:16px"></div>
     <h2><span>作業流程</span><span class="mono" id="flowProg"></span></h2>
     <div class="card" id="tasks"></div>
 
@@ -295,6 +308,15 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <div class="card"><div class="stat"><div><small>總工時</small><b class="mono" id="hTotal"></b></div><div><small>上班天數</small><b class="mono" id="hDays"></b></div></div></div>
     <div class="card" id="hList"></div>
     <div class="sub">工時用上下班時間計算；休息時間填數字（分鐘）會扣掉，填「無」不扣</div>
+  </div>
+</dialog>
+<dialog id="dWeek">
+  <div class="sh"><h3 id="wkTitle">本週班表</h3><button class="icon-btn" data-close aria-label="關閉"><svg class="ic"><use href="#i-x"/></svg></button></div>
+  <div class="stack">
+    <div class="card" id="wkList"></div>
+    <div class="sub" id="wkUpdated"></div>
+    <a class="btn pri" id="wkSub" style="text-decoration:none">訂閱到 iPhone 行事曆</a>
+    <div class="sub">訂閱一次就好，之後每週班表更新時，行事曆會自動同步</div>
   </div>
 </dialog>
 <div id="toast" hidden></div>
@@ -452,15 +474,85 @@ async function copy(text) {
   toast('已複製');
 }
 
+/* ---------- 班表（每週由排程任務更新 schedule.json） ---------- */
+const WD = '日一二三四五六';
+let sched = (() => { try { return JSON.parse(localStorage.getItem('report.sched')); } catch { return null; } })();
+const allShifts = () => sched && Array.isArray(sched.shifts) ? [...(sched.extra || []), ...sched.shifts].sort((a, b) => a.date < b.date ? -1 : 1) : [];
+const todayShift = () => allShifts().find(x => x.date === day.date) || null;
+// 班表上的分店是簡稱（例如「文福」），對應到設定裡的分店（例如「鳳山 文福」）
+function schedBranch(short) {
+  const k = s => s.replace(/\s/g, '');
+  return cfg.branches.find(b => k(b.name).endsWith(short)) || cfg.branches.find(b => k(b.name).includes(short));
+}
+function schedShortOf(id) {
+  const s = todayShift(); if (!s || s.off) return '';
+  return s.branches.find(x => { const b = schedBranch(x); return b && b.id === id; }) || '';
+}
+function applySched() {
+  const s = todayShift(); if (!s || s.off) return;
+  let changed = false;
+  for (const short of s.branches) if (!schedBranch(short)) { cfg.branches.push({id: uid(), name: `${sched.region || ''} ${short}`.trim()}); changed = true; }
+  const ids = s.branches.map(x => schedBranch(x).id);
+  if (!day.current || !branch()) { day.current = ids[0]; changed = true; }
+  // 不在「包裹重新分配門市」的分店，第一次進來時自動跳過那一步（可按復原）
+  s.branches.forEach((short, i) => {
+    const v = day.visits[ids[i]] || (day.visits[ids[i]] = {items: {}, tasks: {}, locked: false});
+    if (v.schedApplied) return;
+    v.schedApplied = true; changed = true;
+    if (Array.isArray(sched.redistribute) && !sched.redistribute.includes(short) && cfg.flow.some(f => f.id === 'f10') && !v.tasks.f10) v.tasks.f10 = 'skip';
+  });
+  if (changed) save();
+}
+async function loadSched() {
+  try {
+    const r = await fetch('schedule.json?t=' + Date.now(), {cache: 'no-store'});
+    if (!r.ok) return;
+    const s = await r.json();
+    if (!s || !Array.isArray(s.shifts)) return;
+    sched = s;
+    try { localStorage.setItem('report.sched', JSON.stringify(s)); } catch {}
+    if (!document.querySelector('dialog[open]')) render();
+  } catch {}
+}
+function renderSched() {
+  const s = todayShift();
+  $('todayShift').hidden = !sched;
+  if (!sched) return;
+  if (!s) { $('tsMain').textContent = '今天不在班表週期內'; $('tsSub').textContent = `目前班表是 ${sched.label || ''}，等排程更新`; }
+  else if (s.off) { $('tsMain').textContent = '今天' + (s.label || '休假'); $('tsSub').textContent = '班表 ' + (sched.label || ''); }
+  else { $('tsMain').textContent = `今天 ${s.start}–${s.end}`; $('tsSub').textContent = s.branches.join(' → '); }
+  const short = schedShortOf(day.current), notes = [];
+  if (short && Array.isArray(sched.no_ndd) && sched.no_ndd.includes(short)) notes.push('本店沒有隔日到貨(NDD)');
+  if (short && Array.isArray(sched.redistribute)) notes.push(sched.redistribute.includes(short) ? '本店要做包裹重新分配' : '本店不用包裹重新分配，已自動跳過');
+  $('schedNote').hidden = !notes.length;
+  $('schedNote').innerHTML = notes.map(n => `<span class="note">${esc(n)}</span>`).join('');
+}
+function openWeek() {
+  if (!sched) return;
+  $('wkTitle').textContent = '本週班表 ' + (sched.label || '');
+  $('wkList').innerHTML = allShifts().map(s => {
+    const d = new Date(s.date + 'T00:00:00Z'), today = s.date === day.date;
+    const body = s.off ? esc(s.label || '休') : `${esc(s.branches.join(' → '))}<span class="t mono">${s.start}–${s.end}${s.extra ? '　臨時加班' : ''}</span>`;
+    return `<div class="wk ${s.off ? 'off' : ''} ${today ? 'today' : ''}"><span class="d mono">${d.getUTCMonth() + 1}/${d.getUTCDate()}（${WD[d.getUTCDay()]}）</span><span class="b grow">${body}</span></div>`;
+  }).join('');
+  const u = sched.updated ? new Date(sched.updated) : null;
+  $('wkUpdated').textContent = u && !isNaN(u) ? `更新於 ${md(new Date(u.getTime() + 8 * 3600e3))} ${hm(new Date(u.getTime() + 8 * 3600e3))}` : '';
+  $('wkSub').href = 'webcal://' + location.host + location.pathname.replace(/[^/]*$/, '') + 'schedule.ics';
+  $('dWeek').showModal();
+}
+
 /* ---------- 主畫面 ---------- */
 function render() {
   rollDay();
+  applySched();
   if (!branch()) day.current = '';
   const b = branch();
   $('branchTitle').textContent = b ? b.name : '請選擇分店';
-  $('chips').innerHTML = cfg.branches.map(x => {
-    const v = day.visits[x.id];
-    return `<button data-branch="${x.id}" class="${x.id === day.current ? 'on' : ''}">${esc(x.name)}${v && v.locked ? ic('check') : ''}</button>`;
+  const ts = todayShift(), order = ts && !ts.off ? ts.branches.map(x => (schedBranch(x) || {}).id) : [];
+  const rank = x => { const i = order.indexOf(x.id); return i < 0 ? 100 + cfg.branches.indexOf(x) : i; };
+  $('chips').innerHTML = [...cfg.branches].sort((a, c) => rank(a) - rank(c)).map(x => {
+    const v = day.visits[x.id], o = order.indexOf(x.id);
+    return `<button data-branch="${x.id}" class="${x.id === day.current ? 'on' : ''}">${o >= 0 ? `<span class="ord mono">${o + 1}</span>` : ''}${esc(x.name)}${v && v.locked ? ic('check') : ''}</button>`;
   }).join('');
   $('setupHint').hidden = cfg.branches.length > 0;
   $('visit').hidden = !b;
@@ -482,7 +574,7 @@ function render() {
   }
   $('clockIn').checked = day.clockIn; $('clockOut').checked = day.clockOut;
   for (const [id, k] of [['attStart','start'],['attEnd','end'],['attRest','rest']]) if (document.activeElement !== $(id)) $(id).value = day[k];
-  renderAtt(); tick(); refreshCount(); renderIntake();
+  renderAtt(); tick(); refreshCount(); renderIntake(); renderSched();
 }
 async function refreshCount() {
   const all = await dbAll();
@@ -866,7 +958,7 @@ function openLeave() {
   const missing = [...cfg.flow.filter(f => f.must && !v.tasks[f.id]), ...cfg.items.filter(i => !itemDone(i, v))];
   $('leaveMissing').innerHTML = missing.length ? `<div class="alert bad" style="margin:0">本店還沒完成：${esc(missing.map(i => i.name).join('、'))}</div>` : '';
   $('lockVideo').checked = v.locked;
-  $('nextBranches').innerHTML = cfg.branches.filter(b => b.id !== day.current && !(day.visits[b.id] || {}).locked)
+  $('nextBranches').innerHTML = [...cfg.branches].sort((a, c) => { const o = (todayShift() && !todayShift().off) ? todayShift().branches.map(x => (schedBranch(x) || {}).id) : [], r = x => { const i = o.indexOf(x.id); return i < 0 ? 100 + cfg.branches.indexOf(x) : i; }; return r(a) - r(c); }).filter(b => b.id !== day.current && !(day.visits[b.id] || {}).locked)
     .map(b => `<button class="btn pri" data-next="${b.id}">${esc(b.name)}</button>`).join('') || '<div class="sub">沒有其他未完成的分店</div>';
   $('dLeave').showModal();
 }
@@ -1009,6 +1101,7 @@ $('tasks').onclick = e => {
   save(); render();
 };
 $('fab').onclick = () => openShoot();
+$('btnWeek').onclick = openWeek;
 $('goCamera').onclick = () => $('camera').click();
 $('goAlbum').onclick = () => $('album').click();
 $('camera').onchange = e => handleFile(e.target, false);
@@ -1053,9 +1146,10 @@ $('attRest').oninput = e => { day.rest = e.target.value.trim(); save(); renderAt
 $('attCopy').onclick = () => { if (attReady()) copy(attText()); };
 $('attLine').onclick = () => { if (attReady()) location.href = 'https://line.me/R/share?text=' + encodeURIComponent(attText()); };
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !document.querySelector('dialog[open]')) render(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadSched(); if (!document.querySelector('dialog[open]')) render(); } });
 setInterval(() => { if (day.date !== workDay() && !document.querySelector('dialog[open]')) render(); else { tick(); renderAtt(); } }, 20000);
 render();
+loadSched();
 </script>
 </body>
 </html>
