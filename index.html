@@ -308,6 +308,9 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <h2 style="margin:12px 0 0">分店</h2><div class="stack" id="sBranches"></div><button class="btn" id="addBranch">新增分店</button>
     <h2 style="margin:12px 0 0">作業流程</h2><div class="stack" id="sFlow"></div><button class="btn" id="addFlow">新增步驟</button>
     <h2 style="margin:12px 0 0">拍照回報項目</h2><div class="stack" id="sItems"></div><button class="btn" id="addItem">新增項目</button>
+    <h2 style="margin:12px 0 0">班表</h2>
+    <a class="btn" href="shortcuts://run-shortcut?name=%E4%B8%8A%E5%82%B3%E7%8F%AD%E8%A1%A8" style="text-decoration:none"><svg class="ic"><use href="#i-share"/></svg>上傳下週班表</a>
+    <div class="sub">需要先在 iPhone 捷徑 App 建好名為「上傳班表」的捷徑</div>
     <h2 style="margin:12px 0 0">文字與浮水印</h2>
     <label class="f"><small>回報文字格式，可用 {日期} {時間} {分店} {項目}</small><input id="sCaption"></label>
     <div class="card"><label class="chk"><input type="checkbox" id="sShowItem"><span class="grow">浮水印加上回報項目名稱</span></label></div>
@@ -342,6 +345,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <div class="sub" id="wkUpdated"></div>
     <a class="btn pri" id="wkSub" style="text-decoration:none">訂閱到 iPhone 行事曆</a>
     <div class="sub">訂閱一次就好，之後每週班表更新時，行事曆會自動同步</div>
+    <a class="btn" href="shortcuts://run-shortcut?name=%E4%B8%8A%E5%82%B3%E7%8F%AD%E8%A1%A8" style="text-decoration:none"><svg class="ic"><use href="#i-share"/></svg>上傳下週班表</a>
+    <div class="sub">會打開 iPhone 的「上傳班表」捷徑，選好照片就存進雲端硬碟的「蝦皮班表」資料夾，週日晚上自動更新</div>
   </div>
 </dialog>
 <div id="toast" hidden></div>
