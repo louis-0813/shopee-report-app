@@ -19,6 +19,14 @@
 - 改預設值或資料結構時，**不能蓋掉使用者在手機上自己改過的設定**：把 `cfg.ver` 加 1，在對應的 `if (savedVer < N)` 區塊只補新東西、改需要改的欄位
 - 介面文字用繁體中文，不用 emoji，不用驚嘆號
 
+## 工作方式（和 Claude 合作）
+- 一律用繁體中文回答
+- 使用者問「某個功能在哪」「改這裡會影響哪裡」時，先用 codebase-memory-mcp 查（專案名 `shopee-report-app`，`index.html` 裡 `<script>` 的函式都有被索引），再打開相關段落確認；索引沒抓到的就直接讀檔案
+- 改程式前先說要改什麼，等使用者說好再動手
+- 改完照「測試方式」測試，測過再 commit 並 push 到 main，commit 訊息用下一個版本號
+- 開工前先 `git pull`，本機可能落後 GitHub（排程任務會直接 push 班表）
+- 有新的規則或決定，順便更新這份 CLAUDE.md
+
 ## 資料（全部存在手機本機）
 - `localStorage['report.cfg']`：設定。`ver`（目前 5）、`name`、`branches`、`items`（拍照回報項目）、`flow`（作業流程）、`caption`、`showItem`
   - item：`{id, name, stamp?, detail?: 'box'|'each', link?}`。`stamp` 浮水印加時間；`detail` 有滯留欄位（box 第二欄叫裸箱，each 叫包裹）；`link` 對應流程步驟，該步驟跳過時照片也算完成；照片「存相簿」或「傳 LINE」任一步完成，就自動勾選該步驟
