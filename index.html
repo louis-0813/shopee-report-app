@@ -23,7 +23,10 @@ button{border:0;background:none;padding:0;touch-action:manipulation;cursor:point
 .row{display:flex;align-items:center;gap:12px}
 .grow{flex:1;min-width:0}
 header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(12px + env(safe-area-inset-top)) 16px 12px;border-bottom:1px solid var(--line)}
-#branchTitle{font-size:18px;font-weight:600;line-height:24px;display:block}
+#branchTitle{font-size:26px;font-weight:700;line-height:32px;color:var(--acc);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hdhour{flex:none;text-align:right}
+.hdhour small{display:block;font-size:12px;line-height:16px;color:var(--mute)}
+.hdhour b{display:block;font-size:18px;line-height:24px;font-weight:600}
 #clock{font-size:13px;color:var(--mute);line-height:20px}
 .icon-btn{width:44px;height:44px;border-radius:10px;display:grid;place-items:center;color:var(--sub)}
 .icon-btn:active{background:var(--s2)}
@@ -107,7 +110,7 @@ label.f>small{display:block;font-size:12px;color:var(--mute);margin-bottom:4px}
 #todayShift{margin-top:12px}
 .chips button .ord{font-size:16px;font-weight:700;color:var(--acc)}
 .chips button.on .ord{color:inherit}
-.bigbranch{font-size:24px;line-height:30px;font-weight:700;color:var(--acc)}
+.bigbranch{font-size:28px;line-height:34px;font-weight:700;color:var(--acc)}
 .iq{display:grid;grid-template-columns:7.5em 1fr 1fr;gap:8px;align-items:end}
 .iq>span{font-size:13px;line-height:18px;color:var(--sub);padding-bottom:12px}
 .wk{display:flex;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);align-items:baseline}
@@ -146,6 +149,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .hist:last-child{border-bottom:0}
 .hist.hd{font-size:12px;color:var(--mute);padding-top:8px;padding-bottom:8px}
 .hist .r{text-align:right}
+button.hist{width:100%;text-align:left}
+button.hist:active{background:var(--s2)}
 .stat{display:flex;gap:24px;padding:16px}
 .stat b{display:block;font-size:28px;line-height:36px;font-weight:600}
 .stat small{color:var(--mute);font-size:12px}
@@ -182,6 +187,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 <header>
   <div class="row">
     <div class="grow"><span id="branchTitle">請選擇分店</span><span id="clock" class="mono"></span></div>
+    <button class="hdhour" id="hdHourBtn" aria-label="出勤紀錄"><small>本月工時</small><b class="mono" id="hdHour"></b></button>
     <button class="icon-btn" id="btnSettings" aria-label="設定"><svg class="ic"><use href="#i-set"/></svg></button>
   </div>
   <div class="nextdl" id="nextDl" hidden></div>
@@ -344,8 +350,23 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <div class="row"><button class="btn" id="hPrev" aria-label="上個月">上個月</button><strong class="grow mono" id="hMonth" style="text-align:center"></strong><button class="btn" id="hNext" aria-label="下個月">下個月</button></div>
     <div class="card"><div class="stat"><div><small>總工時</small><b class="mono" id="hTotal"></b></div><div><small>上班天數</small><b class="mono" id="hDays"></b></div></div></div>
     <div class="card chart" id="hChart"></div>
+    <button class="btn" id="hAdd">補登一天</button>
     <div class="card" id="hList"></div>
-    <div class="sub">工時用上下班時間計算；休息時間填數字（分鐘）會扣掉，填「無」不扣</div>
+    <div class="sub">點任一天可以修改或刪除。工時用上下班時間計算；休息時間填數字（分鐘）會扣掉，填「無」不扣</div>
+  </div>
+</dialog>
+<dialog id="dAttEdit">
+  <div class="sh"><h3 id="aeTitle">修改出勤</h3><button class="icon-btn" data-close aria-label="關閉"><svg class="ic"><use href="#i-x"/></svg></button></div>
+  <div class="stack">
+    <label class="f"><small>日期</small><input type="date" id="aeDate" class="mono"></label>
+    <div class="two">
+      <label class="f"><small>上班時間</small><input id="aeStart" class="mono" inputmode="numeric" maxlength="4" placeholder="1830"></label>
+      <label class="f"><small>下班時間</small><input id="aeEnd" class="mono" inputmode="numeric" maxlength="4" placeholder="2115"></label>
+    </div>
+    <label class="f"><small>休息時間（分鐘，沒有休息填「無」）</small><input id="aeRest"></label>
+    <div class="sub" id="aeMsg" style="color:var(--bad)"></div>
+    <button class="btn pri" id="aeSave">儲存</button>
+    <button class="btn quiet" id="aeDel">刪除這天</button>
   </div>
 </dialog>
 <dialog id="dWeek">
@@ -381,7 +402,7 @@ const workDay = () => ymd(new Date(nowTP().getTime() - 5 * 3600e3));
 
 const FLOW = () => [
   {id:'f1', name:'打包隔日到貨(NDD)、無包裝隔日到貨包裹(FBS)', deadline:'20:00', must:true, notes:'20:00 前完成當天隔日到貨寄件包裹打包\n19:00 後確認無遺漏，拍打包完成照片回傳群組'},
-  {id:'f2', name:'上架黑箱(蝦皮特選SCS、無包裝隔日到貨FBS)', deadline:'20:30', must:true, notes:'上架完成請拍照回傳群組'},
+  {id:'f2', name:'上架黑箱(蝦皮特選SCS、無包裝隔日到貨FBS)', deadline:'21:00', must:true, notes:'上架完成請拍照回傳群組'},
   {id:'f3', name:'打包蝦皮特選(SCS)、店到家(HD)', deadline:'21:00', optional:true, notes:'沒有蝦皮特選(SCS)、店到家(HD)的門市請跳過\n完成請拍照回傳群組'},
   {id:'f4', name:'上架隔日到貨包裹(NDD)', deadline:'21:30', must:true, notes:'大型包裹當下沒有合適櫃位，下班前再確認一次，滯留請交接給下個班次\n上架完成拍照回傳群組'},
   {id:'f5', name:'上架店到家包裹(HD)', start:'21:00', deadline:'23:00', optional:true, notes:'沒有店到家(HD)的門市請跳過\n門市內每一顆都要過刷，含店到家(HD)櫃內沒有配送完成的'},
@@ -410,7 +431,7 @@ const ITEMS = () => [
 ];
 const REASONS = ['無合適櫃位', '錯店'];
 const DEFAULTS = () => ({
-  ver: 6, name: '', branches: [], caption: '{日期} {分店} {項目}', showItem: false,
+  ver: 7, name: '', branches: [], caption: '{日期} {分店} {項目}', showItem: false,
   items: ITEMS(),
   flow: FLOW()
 });
@@ -429,7 +450,7 @@ function save() {
   catch { toast('無法儲存，請確認未使用私密瀏覽'); }
 }
 // 舊版設定升級：保留姓名、分店與文字格式，清單換成晚班作業流程版
-const savedVer = (() => { try { const r = JSON.parse(localStorage.getItem('report.cfg')); return r ? r.ver || 1 : 6; } catch { return 6; } })();
+const savedVer = (() => { try { const r = JSON.parse(localStorage.getItem('report.cfg')); return r ? r.ver || 1 : 7; } catch { return 7; } })();
 if (savedVer < 3) {
   const d = DEFAULTS(); cfg.items = d.items; cfg.flow = d.flow; cfg.ver = 3; delete cfg.tasks;
   for (const v of Object.values(day.visits || {})) v.tasks = {};
@@ -473,6 +494,13 @@ if (savedVer < 6) {
     if (d.detFrom) it.detFrom = d.detFrom; else delete it.detFrom;
   }
   cfg.ver = 6; save();
+}
+
+// 第 7 版：上架黑箱截止改 21:00；使用者自己改過時間就不動
+if (savedVer < 7) {
+  const f2 = cfg.flow.find(f => f.id === 'f2');
+  if (f2 && f2.deadline === '20:30') f2.deadline = '21:00';
+  cfg.ver = 7; save();
 }
 
 /* ---------- 進離店單照片暫存（IndexedDB） ---------- */
@@ -810,7 +838,7 @@ function renderHist() {
   const rows = Object.keys(att).filter(d => d.startsWith(histMonth)).sort().reverse();
   $('hList').innerHTML = rows.length ? '<div class="hist hd"><span>日期</span><span>上班</span><span>下班</span><span class="r">工時</span></div>' + rows.map(d => {
     const a = att[d], w = workMin(a);
-    return `<div class="hist"><span class="mono">${+d.slice(5, 7)}/${+d.slice(8)}</span><span class="mono">${esc(a.start || '—')}</span><span class="mono">${esc(a.end || '—')}</span><span class="mono r">${w === null ? '—' : fmtH(w)}</span></div>`;
+    return `<button class="hist" data-att="${d}"><span class="mono">${+d.slice(5, 7)}/${+d.slice(8)}</span><span class="mono">${esc(a.start || '—')}</span><span class="mono">${esc(a.end || '—')}</span><span class="mono r">${w === null ? '—' : fmtH(w)}</span></button>`;
   }).join('') : '<div class="hint">這個月還沒有紀錄</div>';
 }
 // 每天一條，今天用強調色，有上班的灰色，沒上班的淡色
@@ -826,8 +854,43 @@ function renderChart() {
   }).join('')}</div><div class="ax">${vals.map((_, i) => `<span class="mono">${[1, 8, 15, 22, 29].includes(i + 1) ? i + 1 : ''}</span>`).join('')}</div>`;
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
 }
+// 修改、補登、刪除出勤紀錄。改到今天時同步主畫面的上下班欄位，並當作手動填寫，之後拍照不會蓋掉
+let aeOrig = '';
+const fmtMD = d => `${+d.slice(5, 7)}/${+d.slice(8)}`;
+function openAttEdit(d) {
+  aeOrig = d || '';
+  const a = (d && att[d]) || {};
+  $('aeTitle').textContent = d ? `修改 ${fmtMD(d)} 出勤` : '補登一天';
+  $('aeDate').max = day.date;
+  $('aeDate').value = d || (histMonth === day.date.slice(0, 7) ? day.date : histMonth + '-01');
+  $('aeStart').value = a.start || ''; $('aeEnd').value = a.end || ''; $('aeRest').value = a.rest || '無';
+  $('aeDel').hidden = !d; $('aeMsg').textContent = '';
+  $('dAttEdit').showModal();
+}
+function clearToday() { day.start = ''; day.end = ''; day.rest = '無'; day.startManual = false; day.endManual = false; }
+$('hList').onclick = e => { const b = e.target.closest('[data-att]'); if (b) openAttEdit(b.dataset.att); };
+$('hAdd').onclick = () => openAttEdit('');
+$('aeSave').onclick = () => {
+  const d = $('aeDate').value, s = $('aeStart').value.trim(), en = $('aeEnd').value.trim(), r = $('aeRest').value.trim() || '無';
+  const okT = x => /^\d{4}$/.test(x) && +x.slice(0, 2) < 24 && +x.slice(2) < 60;
+  const msg = t => { $('aeMsg').textContent = t; };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return msg('請選日期');
+  if (d > day.date) return msg('不能填未來的日期');
+  if (!okT(s) || !okT(en)) return msg('上下班時間請填 4 位數，例如 1830');
+  if (d !== aeOrig && att[d] && !confirm(`${fmtMD(d)} 已經有紀錄，要覆蓋嗎？`)) return;
+  if (aeOrig && aeOrig !== d) { delete att[aeOrig]; if (aeOrig === day.date) clearToday(); }
+  att[d] = {start: s, end: en, rest: r};
+  if (d === day.date) { day.start = s; day.end = en; day.rest = r; day.startManual = true; day.endManual = true; }
+  histMonth = d.slice(0, 7);
+  save(); render(); renderHist(); $('dAttEdit').close();
+};
+$('aeDel').onclick = () => {
+  if (!aeOrig || !confirm(`確定刪除 ${fmtMD(aeOrig)} 的出勤紀錄？`)) return;
+  delete att[aeOrig]; if (aeOrig === day.date) clearToday();
+  save(); render(); renderHist(); $('dAttEdit').close();
+};
 function shiftMonth(n) { const [y, m] = histMonth.split('-').map(Number), d = new Date(Date.UTC(y, m - 1 + n, 1)); histMonth = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}`; renderHist(); }
-function renderHistSum() { const {sum, days} = monthTotal(day.date.slice(0, 7)); $('histSum').textContent = `本月 ${days} 天，共 ${fmtH(sum)} 小時`; if (cfg.branches.length) renderOverview(); }
+function renderHistSum() { const {sum, days} = monthTotal(day.date.slice(0, 7)); $('histSum').textContent = `本月 ${days} 天，共 ${fmtH(sum)} 小時`; $('hdHour').textContent = fmtH(sum); if (cfg.branches.length) renderOverview(); }
 
 /* ---------- 滯留資料 ---------- */
 const itemCfg = id => cfg.items.find(i => i.id === id) || {};
@@ -1215,6 +1278,7 @@ function mergeDraw(picked) {
   }, 'image/jpeg', 0.9);
 }
 $('btnMerge').onclick = openMerge;
+$('hdHourBtn').onclick = () => $('btnHist').onclick();
 $('btnHist').onclick = () => { histMonth = day.date.slice(0, 7); renderHist(); $('dHist').showModal(); };
 $('hPrev').onclick = () => shiftMonth(-1);
 $('hNext').onclick = () => shiftMonth(1);
