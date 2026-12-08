@@ -14,8 +14,10 @@
 - **所有日期時間一律用台灣時間（UTC+8），不看手機時區。** 程式用 `nowTP()` 取得「台灣牆上時間」的 Date，一律用 `getUTC*` 讀取。不要改用 `toLocale*` 或 `getHours()`
 - 工作日以台灣時間凌晨 5 點換日（`workDay()`），但出勤回報的日期顯示當下的台灣日期
 - 代號寫法：中文在前、代號放括號在後，例如 隔日到貨(NDD)、無包裝隔日到貨(FBS)、蝦皮特選(SCS)、店到家(HD)
-- 浮水印：照片左下角，半透明白底黑字，格式 `MM/DD 區域 分店 晚`；**只有「上班回報」加上即時時間** `HH:mm`
-- 滯留資訊印在照片**左上角**另一個框
+- 浮水印：預設在照片左下角，**純白底（不透明）**黑字，格式 `MM/DD 區域 分店 晚`；**只有「上班回報」加上即時時間** `HH:mm`
+- 滯留資訊預設印在照片**左上角**另一個框，同樣純白底；**只有「滯留日期表」和「滯留回報」印滯留框**，兩者共用同一份滯留資料（存在「滯留回報」底下）
+- 兩個浮水印框都可以在預覽照片上用手指拖動，位置記在 `cfg.wmPos`，下一張沿用；「位置還原」回到預設角落
+- 分店名稱要醒目：拍照視窗和預覽視窗都用大字橘色顯示分店，分店列的順序數字也放大
 - 改預設值或資料結構時，**不能蓋掉使用者在手機上自己改過的設定**：把 `cfg.ver` 加 1，在對應的 `if (savedVer < N)` 區塊只補新東西、改需要改的欄位
 - 介面文字用繁體中文，不用 emoji，不用驚嘆號
 
@@ -28,13 +30,15 @@
 - 有新的規則或決定，順便更新這份 CLAUDE.md
 
 ## 資料（全部存在手機本機）
-- `localStorage['report.cfg']`：設定。`ver`（目前 5）、`name`、`branches`、`items`（拍照回報項目）、`flow`（作業流程）、`caption`、`showItem`
-  - item：`{id, name, stamp?, detail?: 'box'|'each', link?}`。`stamp` 浮水印加時間；`detail` 有滯留欄位（box 第二欄叫裸箱，each 叫包裹）；`link` 對應流程步驟，該步驟跳過時照片也算完成；照片「存相簿」或「傳 LINE」任一步完成，就自動勾選該步驟
+- `localStorage['report.cfg']`：設定。`ver`（目前 6）、`name`、`branches`、`items`（拍照回報項目）、`flow`（作業流程）、`caption`、`showItem`、`wmPos`（`{main:[fx,fy], det:[fx,fy]}`，0～1 為框在可移動範圍內的位置，沒有就用預設左下／左上）
+  - item：`{id, name, stamp?, detail?: 'box'|'each', detFrom?, link?}`。`detFrom` 表示滯留資料借用另一個項目（滯留日期表 `detFrom:'stay'`）；`stamp` 浮水印加時間；`detail` 有滯留欄位（box 第二欄叫裸箱，each 叫包裹）；`link` 對應流程步驟，該步驟跳過時照片也算完成；照片「存相簿」或「傳 LINE」任一步完成，就自動勾選該步驟
   - flow：`{id, name, start?, deadline?, must?, optional?, notes}`
 - `localStorage['report.day']`：當日紀錄。`visits[分店id] = {items, tasks, locked, intake}`
   - 滯留資料：`items[id].detail = {rows: [{date, box, bare, reason}]}`，每個日期一筆；原因預設「無合適櫃位」「錯店」
   - `tasks[流程id]` 為 `true`（完成）或 `'skip'`
   - `intake = {box, bare}`：司機進貨數
+  - `intakeBy = {ndd, scs, std}`，各為 `{box, bare}`：隔日到貨(NDD)、蝦皮特選(SCS)、標準配送的進貨量，只記錄、不對帳、不算進進貨量公式，會列在「複製進貨量」文字裡
+  - item 紀錄的 `taken`：`true` 表示真的拍過；只因填滯留資料而建立的紀錄是 `false`，清單仍顯示「未拍」
   - `notified`：已跳過的提醒
 - `localStorage['report.sched']`：上次讀到的 `schedule.json`，離線時用
 - `localStorage['report.att']`：出勤歷史，key 是日期，`{start, end, rest}`，時間是 4 位數如 `1830`
@@ -45,8 +49,8 @@
 - 作業流程（10 步，有截止時間的在右邊標時間，可跳過的有跳過鈕）與拍照回報清單（11 項）分開兩塊
 - 拍照或選相簿 → 自動壓浮水印 → 透過 iOS 分享選單「存到相簿」和「傳到 LINE」，兩步都做才算完成。相簿照片讀 EXIF 拍攝時間；照片不是今天這個班拍的（以凌晨 5 點換日）會跳紅字提醒，也不拿來填出勤時間
 - 上班時間取第一家分店的上班回報；同一家重拍或改時間會更新，手動填過（`day.startManual`）就不動
-- 滯留回報、PDA 上架回報、NDD、SCS 上架回報：逐日期新增滯留紀錄，印在照片左上角，也會加在複製文字裡
-- 當日進貨量 =（司機進貨物流箱＋裸箱）−（滯留回報的物流箱＋裸箱）
+- 滯留日期表、滯留回報：逐日期新增滯留紀錄（兩項共用），印在照片左上角，也會加在複製文字裡
+- 當日進貨量 =（司機進貨物流箱＋裸箱）−（滯留回報的物流箱＋裸箱）；下方另有隔日到貨(NDD)、蝦皮特選(SCS)、標準配送 3 組箱／裸欄位，只記錄
 - 截止提醒：頁首固定顯示下一個截止；截止前 30、10 分鐘和截止當下跳大字視窗並嗶聲；超過 1 小時不再跳，紅框與頁首也不再顯示。每家分店都適用同樣的截止時間，各自計算。只有 App 開著才有效（網頁 App 無法背景推播）
 - 出勤回報：固定格式文字可複製或傳 LINE；出勤紀錄可看每月總工時（休息時間填分鐘數會扣除）
 - 進離店單合成：2–4 張照片，每種張數兩種版面
@@ -77,6 +81,8 @@
 
 ## 測試方式
 沒有自動測試。改完用 Playwright（Python）開 `index.html`，模擬 iPhone 尺寸（393×852），把 `navigator.share` 換成假函式，用 `page.clock` 固定時間，並把瀏覽器時區設成 UTC，確認仍顯示台灣時間。iPhone 實機的相機、相簿與分享選單只能由使用者自己確認。
+
+這台 Windows 電腦沒有裝 Python 和 Playwright（要裝得下載套件，先問使用者）。沒裝時改用 Node.js 內建的 WebSocket，透過 Chrome DevTools Protocol 跑本機 Chrome（`--headless=new --remote-debugging-port`）做同樣的事：`Emulation.setDeviceMetricsOverride` 393×852、`Emulation.setTimezoneOverride` UTC、注入腳本固定 `Date`、換掉 `navigator.share`，拖曳用 `Input.dispatchMouseEvent`／`Input.dispatchTouchEvent`。headless 合成 2048 px JPEG 可能超過 1 秒，等待時間要留夠。CLAUDE.md 是 CRLF 換行，用腳本比對文字時要先處理 `\r\n`
 
 ## 待討論、尚未做
 - 每日回報紀錄（使用者說先不做）

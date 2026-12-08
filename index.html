@@ -105,8 +105,11 @@ label.f>small{display:block;font-size:12px;color:var(--mute);margin-bottom:4px}
 .alert b{font-weight:500}
 .hint{padding:16px;color:var(--sub);font-size:14px}
 #todayShift{margin-top:12px}
-.chips button .ord{font-size:12px;color:var(--mute)}
-.chips button.on .ord{color:inherit;opacity:.7}
+.chips button .ord{font-size:16px;font-weight:700;color:var(--acc)}
+.chips button.on .ord{color:inherit}
+.bigbranch{font-size:24px;line-height:30px;font-weight:700;color:var(--acc)}
+.iq{display:grid;grid-template-columns:7.5em 1fr 1fr;gap:8px;align-items:end}
+.iq>span{font-size:13px;line-height:18px;color:var(--sub);padding-bottom:12px}
 .wk{display:flex;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);align-items:baseline}
 .wk:last-child{border-bottom:0}
 .wk .d{width:88px;flex:none;font-size:14px;color:var(--sub)}
@@ -124,7 +127,9 @@ dialog{border:0;border-radius:20px 20px 0 0;padding:20px 16px calc(20px + env(sa
 dialog::backdrop{background:rgba(0,0,0,.5)}
 .sh{display:flex;align-items:center;justify-content:space-between;margin:-4px 0 12px}
 .sh h3{margin:0;font-size:18px;font-weight:600}
-#pimg{width:100%;max-height:42dvh;object-fit:contain;background:#000;border-radius:10px;display:block}
+#pimg{width:100%;height:42dvh;object-fit:contain;background:#000;border-radius:10px;display:block}
+.wmbar{display:flex;align-items:center;gap:12px;margin-top:-4px}
+.wmbar .btn{height:36px;font-size:14px}
 #mImg{width:100%;max-height:40dvh;object-fit:contain;background:var(--s2);border-radius:10px;display:block}
 .det{display:flex;flex-direction:column;gap:12px;padding:12px;border-radius:14px;background:var(--s1);border:1px solid var(--line)}
 .det .ttl{font-size:13px;font-weight:500;color:var(--sub)}
@@ -207,6 +212,9 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
         <label class="f"><small>司機進貨物流箱</small><input type="number" inputmode="numeric" min="0" class="mono" id="inBox" placeholder="0"></label>
         <label class="f"><small>司機進貨裸箱</small><input type="number" inputmode="numeric" min="0" class="mono" id="inBare" placeholder="0"></label>
       </div>
+      <div class="iq"><span>隔日到貨(NDD)</span><label class="f"><small>物流箱</small><input type="number" inputmode="numeric" min="0" class="mono" data-ib="ndd" data-k="box" placeholder="0"></label><label class="f"><small>裸箱</small><input type="number" inputmode="numeric" min="0" class="mono" data-ib="ndd" data-k="bare" placeholder="0"></label></div>
+      <div class="iq"><span>蝦皮特選(SCS)</span><label class="f"><small>物流箱</small><input type="number" inputmode="numeric" min="0" class="mono" data-ib="scs" data-k="box" placeholder="0"></label><label class="f"><small>裸箱</small><input type="number" inputmode="numeric" min="0" class="mono" data-ib="scs" data-k="bare" placeholder="0"></label></div>
+      <div class="iq"><span>標準配送</span><label class="f"><small>物流箱</small><input type="number" inputmode="numeric" min="0" class="mono" data-ib="std" data-k="box" placeholder="0"></label><label class="f"><small>裸箱</small><input type="number" inputmode="numeric" min="0" class="mono" data-ib="std" data-k="bare" placeholder="0"></label></div>
       <div class="calc">
         <div class="row"><span class="grow sub">減 滯留回報</span><span class="mono sub" id="inStay"></span></div>
         <div class="row res"><span class="grow">進貨量</span><span class="mono" id="inRes"></span></div>
@@ -247,6 +255,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 <dialog id="dShoot">
   <div class="sh"><h3>拍照回報</h3><button class="icon-btn" data-close aria-label="關閉"><svg class="ic"><use href="#i-x"/></svg></button></div>
   <div class="stack">
+    <div class="bigbranch" id="shootBranch"></div>
     <select id="shootItem" aria-label="回報項目"></select>
     <div id="shootDet"></div>
     <button class="btn pri" id="goCamera">開啟相機</button>
@@ -260,7 +269,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <div class="sh"><h3 id="ptitle"></h3><button class="icon-btn" id="pclose" aria-label="完成"><svg class="ic"><use href="#i-x"/></svg></button></div>
   <div class="stack">
     <div id="pwarn"></div>
-    <img id="pimg" alt="浮水印預覽">
+    <canvas id="pimg" aria-label="浮水印預覽"></canvas>
+    <div class="wmbar"><span class="sub grow">按住浮水印框可以拖動位置</span><button class="btn quiet" id="pwmReset">位置還原</button></div>
     <div id="prevDet"></div>
     <label class="f"><small id="ptimeLbl">浮水印時間（台灣時間，可修改）</small><input type="datetime-local" id="ptime" class="mono"></label>
     <button class="btn" id="pconfirm" hidden>時間正確，使用這個時間</button>
@@ -384,14 +394,15 @@ const FLOW = () => [
 const timeLabel = f => f.start && f.deadline ? `${f.start}–${f.deadline}` : f.deadline ? f.deadline + ' 前' : f.start ? f.start + ' 後' : '';
 // detail：滯留資料，依日期逐筆記錄物流箱、裸箱（box）或包裹（each）數量與原因
 // stamp: 浮水印加上即時時間；link: 對應的作業流程步驟（該步驟跳過時，這張照片也免拍）
+// detFrom: 滯留資料借用另一個項目的（滯留日期表和滯留回報共用同一份）
 const ITEMS = () => [
   {id:'in', name:'上班回報（印 TO 單）', stamp:true},
   {id:'pda', name:'PDA 充電回報'},
-  {id:'ndd', name:'隔日到貨(NDD)上架完成回報', detail:'each'},
-  {id:'sdd', name:'蝦皮特選(SCS)上架完成回報', detail:'each'},
-  {id:'stayd', name:'滯留日期表'},
+  {id:'ndd', name:'隔日到貨(NDD)上架完成回報'},
+  {id:'sdd', name:'蝦皮特選(SCS)上架完成回報'},
+  {id:'stayd', name:'滯留日期表', detail:'box', detFrom:'stay'},
   {id:'arrive', name:'每日到貨表單回報'},
-  {id:'pdaup', name:'PDA 上架回報', detail:'box'},
+  {id:'pdaup', name:'PDA 上架回報'},
   {id:'stay', name:'滯留回報', detail:'box'},
   {id:'mbox', name:'寄件櫃清空照', link:'f9'},
   {id:'realloc', name:'包裹重新分配照', link:'f10'},
@@ -399,7 +410,7 @@ const ITEMS = () => [
 ];
 const REASONS = ['無合適櫃位', '錯店'];
 const DEFAULTS = () => ({
-  ver: 5, name: '', branches: [], caption: '{日期} {分店} {項目}', showItem: false,
+  ver: 6, name: '', branches: [], caption: '{日期} {分店} {項目}', showItem: false,
   items: ITEMS(),
   flow: FLOW()
 });
@@ -418,7 +429,7 @@ function save() {
   catch { toast('無法儲存，請確認未使用私密瀏覽'); }
 }
 // 舊版設定升級：保留姓名、分店與文字格式，清單換成晚班作業流程版
-const savedVer = (() => { try { const r = JSON.parse(localStorage.getItem('report.cfg')); return r ? r.ver || 1 : 5; } catch { return 5; } })();
+const savedVer = (() => { try { const r = JSON.parse(localStorage.getItem('report.cfg')); return r ? r.ver || 1 : 6; } catch { return 6; } })();
 if (savedVer < 3) {
   const d = DEFAULTS(); cfg.items = d.items; cfg.flow = d.flow; cfg.ver = 3; delete cfg.tasks;
   for (const v of Object.values(day.visits || {})) v.tasks = {};
@@ -450,6 +461,18 @@ if (savedVer < 4) {
 if (savedVer < 5) {
   for (const f of cfg.flow) if (f.notes) f.notes = f.notes.replace('停留 21 分鐘', '停留 11 分鐘');
   cfg.ver = 5; save();
+}
+
+// 第 6 版：滯留框只留在滯留日期表和滯留回報（兩者共用資料）；只改這兩個欄位，名稱、順序不動
+if (savedVer < 6) {
+  const D = ITEMS();
+  for (const it of cfg.items) {
+    const d = D.find(x => x.id === it.id);
+    if (!d) continue;
+    if (d.detail) it.detail = d.detail; else delete it.detail;
+    if (d.detFrom) it.detFrom = d.detFrom; else delete it.detFrom;
+  }
+  cfg.ver = 6; save();
 }
 
 /* ---------- 進離店單照片暫存（IndexedDB） ---------- */
@@ -591,7 +614,7 @@ function intakeOf(v) {
 function todayBranchIds() {
   const ts = todayShift();
   if (ts && !ts.off) return ts.branches.map(x => (schedBranch(x) || {}).id).filter(Boolean);
-  return cfg.branches.filter(b => { const v = day.visits[b.id]; return v && (Object.keys(v.items || {}).length || Object.keys(v.tasks || {}).some(k => v.tasks[k] === true) || v.intake || v.locked); }).map(b => b.id);
+  return cfg.branches.filter(b => { const v = day.visits[b.id]; return v && (Object.keys(v.items || {}).length || Object.keys(v.tasks || {}).some(k => v.tasks[k] === true) || v.intake || v.intakeBy || v.locked); }).map(b => b.id);
 }
 function renderOverview() {
   $('overview').hidden = !cfg.branches.length;
@@ -636,7 +659,7 @@ function render() {
     setSlots('flowSlots', cfg.flow.map(f => !!v.tasks[f.id]));
     $('items').innerHTML = cfg.items.map((it, k) => {
       const r = v.items[it.id], done = itemDone(it, v);
-      const [cls, label] = linkSkipped(it, v) ? ['', '已跳過'] : done ? ['', ic('check') + '完成'] : !r ? ['','未拍'] : r.sent ? ['part','待存相簿'] : r.saved ? ['part','待傳 LINE'] : ['part','已拍'];
+      const [cls, label] = linkSkipped(it, v) ? ['', '已跳過'] : done ? ['', ic('check') + '完成'] : !r || r.taken === false ? ['','未拍'] : r.sent ? ['part','待存相簿'] : r.saved ? ['part','待傳 LINE'] : ['part','已拍'];
       return `<button class="item ${done ? 'done' : ''}" data-item="${it.id}"><span class="idx mono">${pad(k + 1)}</span><span class="grow"><span class="nm">${esc(it.name)}</span></span><span class="st ${cls}">${label}</span></button>`;
     }).join('');
   }
@@ -749,12 +772,18 @@ function renderIntake() {
   $('inStay').textContent = qtyBB(x.st.box, x.st.bare);
   $('inRes').textContent = `${qtyBB(x.box, x.bare)}（共 ${x.box + x.bare}）`;
   $('inWarn').hidden = x.box >= 0 && x.bare >= 0;
+  const by = visit().intakeBy || {};
+  document.querySelectorAll('[data-ib]').forEach(el => { if (document.activeElement !== el) el.value = (by[el.dataset.ib] || {})[el.dataset.k] || ''; });
 }
+// 分類進貨量：只記錄，不跟司機進貨對帳，也不算進進貨量公式
+const INTAKE_BY = [['ndd', '隔日到貨(NDD)'], ['scs', '蝦皮特選(SCS)'], ['std', '標準配送']];
 function intakeText() {
-  const x = intake(), now = nowTP();
-  return `${md(now)} ${branch().name} 當日進貨量\n司機進貨：${qtyBB(x.drv.box, x.drv.bare)}\n滯留：${qtyBB(x.st.box, x.st.bare)}\n進貨量：${qtyBB(x.box, x.bare)}（共 ${x.box + x.bare}）`;
+  const x = intake(), now = nowTP(), by = visit().intakeBy || {};
+  const cat = INTAKE_BY.map(([k, n]) => { const q = by[k] || {}; return `${n}：${qtyBB(q.box || 0, q.bare || 0)}`; }).join('\n');
+  return `${md(now)} ${branch().name} 當日進貨量\n司機進貨：${qtyBB(x.drv.box, x.drv.bare)}\n滯留：${qtyBB(x.st.box, x.st.bare)}\n進貨量：${qtyBB(x.box, x.bare)}（共 ${x.box + x.bare}）\n${cat}`;
 }
 for (const [id, k] of [['inBox', 'box'], ['inBare', 'bare']]) $(id).oninput = e => { const v = visit(); (v.intake ||= {box: 0, bare: 0})[k] = toInt(e.target.value); save(); renderIntake(); renderOverview(); };
+document.querySelectorAll('[data-ib]').forEach(el => el.oninput = () => { const v = visit(); ((v.intakeBy ||= {})[el.dataset.ib] ||= {box: 0, bare: 0})[el.dataset.k] = toInt(el.value); save(); });
 $('inCopy').onclick = () => copy(intakeText());
 
 /* ---------- 出勤紀錄 ---------- */
@@ -802,6 +831,7 @@ function renderHistSum() { const {sum, days} = monthTotal(day.date.slice(0, 7));
 
 /* ---------- 滯留資料 ---------- */
 const itemCfg = id => cfg.items.find(i => i.id === id) || {};
+const detKey = id => itemCfg(id).detFrom || id; // 滯留資料實際存放的項目
 const mdOf = v => v ? v.slice(5).replace('-', '/') : '';
 const toInt = v => Math.max(0, Math.min(9999, parseInt(v, 10) || 0));
 const unitName = type => type === 'each' ? '包裹' : '裸箱';
@@ -835,8 +865,8 @@ function renderDet(box, branchId, itemId) {
 function renderDetInner(box, branchId, itemId) {
   const type = itemCfg(itemId).detail, el = $(box);
   if (!type || !branchId) { el.innerHTML = ''; return; }
-  const r = day.visits[branchId].items[itemId] || {}, d = norm(r.detail);
-  const at = `data-b="${branchId}" data-item="${itemId}"`, t = detSum(d);
+  const r = day.visits[branchId].items[detKey(itemId)] || {}, d = norm(r.detail);
+  const at = `data-b="${branchId}" data-item="${detKey(itemId)}"`, t = detSum(d);
   let h = `<div class="det" data-box="${box}"><div class="row"><span class="ttl grow">滯留</span><span class="sub mono" data-sum>${d.rows.some(rowOk) ? qty(type, t.box, t.bare) : '無滯留'}</span></div>`;
   d.rows.forEach((x, i) => {
     h += `<div class="drow"><div class="row"><label class="f grow"><small>物流箱日期</small><input type="date" class="mono" ${at} data-d="date" data-i="${i}" value="${x.date}"></label><button type="button" class="btn quiet" data-del-row="${i}" ${at}>刪除</button></div>
@@ -848,13 +878,13 @@ function renderDetInner(box, branchId, itemId) {
 }
 let detBusy = false, recomposeTimer;
 function detRec(b, item) {
-  const rec = day.visits[b].items[item] || (day.visits[b].items[item] = {saved: false, sent: false});
+  const rec = day.visits[b].items[item] || (day.visits[b].items[item] = {saved: false, sent: false, taken: false});
   rec.detail = norm(rec.detail); return rec;
 }
 function detChanged(box, b, item, rec, relayout) {
   save(); renderIntake(); renderOverview();
-  if (box === 'prevDet' && shot && shot.branchId === b && shot.itemId === item) {
-    rec.saved = rec.sent = false;
+  if (box === 'prevDet' && shot && shot.branchId === b && detKey(shot.itemId) === item) {
+    const sr = day.visits[b].items[shot.itemId]; if (sr) sr.saved = sr.sent = false;
     clearTimeout(recomposeTimer); recomposeTimer = setTimeout(() => { compose(); render(); }, 300);
   }
   if (relayout) return renderDet(box, b, item);
@@ -887,6 +917,7 @@ let shot = null, seq = 0;
 function openShoot(itemId) {
   if (!branch()) { toast(cfg.branches.length ? '請先選分店' : '請先到設定新增分店'); return; }
   const v = visit();
+  $('shootBranch').textContent = branch().name;
   $('shootItem').innerHTML = cfg.items.map(i => `<option value="${i.id}">${itemDone(i, v) ? '✓ ' : ''}${esc(i.name)}</option>`).join('');
   const next = itemId || (cfg.items.find(i => !itemDone(i, v)) || cfg.items[0] || {}).id;
   if (!next) return toast('沒有回報項目');
@@ -933,7 +964,7 @@ async function handleFile(input, fromAlbum) {
     shot = {itemId, branchId, img, time: exif || picked, needConfirm: fromAlbum && !exif, file: null};
   } catch { return toast('讀不到這張照片，請換一張'); }
   const prev = day.visits[branchId].items[itemId] || {};
-  day.visits[branchId].items[itemId] = {saved: false, sent: false, detail: prev.detail};
+  day.visits[branchId].items[itemId] = {saved: false, sent: false, taken: true, detail: prev.detail};
   recordAttendance(); save(); render();
   $('dShoot').close();
   $('ptitle').textContent = cfg.items.find(i => i.id === itemId).name;
@@ -952,7 +983,10 @@ function recordAttendance() {
   if (shot.itemId === 'in' && !day.startManual && (!day.start || day.startFrom === shot.branchId)) { day.start = t; day.startFrom = shot.branchId; }
   if (shot.itemId === 'out' && !day.endManual) day.end = t;
 }
-function drawWatermark(ctx, w, h, lines, top) {
+// 浮水印框：純白底黑字。pos = [fx, fy]，0～1 代表在可移動範圍內的位置；[0, 1] 是左下角、[0, 0] 是左上角
+const WM_DEFAULT = {main: [0, 1], det: [0, 0]};
+const wmPos = k => (cfg.wmPos && cfg.wmPos[k]) || WM_DEFAULT[k];
+function drawWatermark(ctx, w, h, lines, pos) {
   const base = Math.min(w, h);
   let size = Math.round(base * 0.048);
   const font = () => ctx.font = `700 ${size}px -apple-system,"PingFang TC","Noto Sans CJK TC",sans-serif`;
@@ -962,40 +996,103 @@ function drawWatermark(ctx, w, h, lines, top) {
   while (width() + size + margin*2 > w && size > 10) { size--; font(); }
   const padX = size * 0.5, lh = size * 1.35;
   const bw = width() + padX*2, bh = lh*lines.length + size*0.35;
-  const x = margin, y = top ? margin : h - margin - bh;
-  ctx.fillStyle = 'rgba(255,255,255,0.65)';
+  const rx = Math.max(0, w - margin*2 - bw), ry = Math.max(0, h - margin*2 - bh);
+  const x = margin + pos[0] * rx, y = margin + pos[1] * ry;
+  ctx.fillStyle = '#fff';
   ctx.fillRect(x, y, bw, bh);
   ctx.fillStyle = '#000'; ctx.textBaseline = 'middle';
   lines.forEach((l, i) => ctx.fillText(l, x + padX, y + size*0.175 + lh*(i+0.5)));
+  return {x, y, w: bw, h: bh, margin, rx, ry};
 }
 function shotInfo() {
   const b = cfg.branches.find(x => x.id === shot.branchId), it = cfg.items.find(i => i.id === shot.itemId);
   return {b: b.name, it: it.name};
 }
-function compose() {
-  const mine = ++seq, s = shot, {b, it} = shotInfo();
-  s.file = null; updatePreview();
+// 照片本身（最長邊縮到 2048）每張只畫一次，拖曳浮水印時重複使用
+function photoCanvas(s) {
+  if (s.base) return s.base;
   const k = Math.min(1, 2048 / Math.max(s.img.naturalWidth, s.img.naturalHeight));
   const c = document.createElement('canvas');
   c.width = Math.round(s.img.naturalWidth * k); c.height = Math.round(s.img.naturalHeight * k);
+  c.getContext('2d').drawImage(s.img, 0, 0, c.width, c.height);
+  return s.base = c;
+}
+// 畫到預覽畫布上，並記下兩個框的位置給拖曳用
+function drawShot(s) {
+  const {b, it} = shotInfo(), base = photoCanvas(s), c = $('pimg');
+  if (c.width !== base.width || c.height !== base.height) { c.width = base.width; c.height = base.height; }
   const ctx = c.getContext('2d');
-  ctx.drawImage(s.img, 0, 0, c.width, c.height);
+  ctx.drawImage(base, 0, 0);
   const lines = [itemCfg(s.itemId).stamp ? `${md(s.time)} ${b} 晚 ${hm(s.time)}` : `${md(s.time)} ${b} 晚`];
   if (cfg.showItem) lines.push(it);
-  drawWatermark(ctx, c.width, c.height, lines);
+  s.boxes = {main: drawWatermark(ctx, c.width, c.height, lines, wmPos('main'))};
   const det = itemCfg(s.itemId).detail;
-  if (det) { const r = day.visits[s.branchId].items[s.itemId] || {}; drawWatermark(ctx, c.width, c.height, detText(det, r.detail).split('\n'), true); }
+  if (det) { const r = day.visits[s.branchId].items[detKey(s.itemId)] || {}; s.boxes.det = drawWatermark(ctx, c.width, c.height, detText(det, r.detail).split('\n'), wmPos('det')); }
+  return c;
+}
+function compose() {
+  const mine = ++seq, s = shot, {b, it} = shotInfo();
+  s.file = null; updatePreview();
+  const c = drawShot(s);
   c.toBlob(blob => {
     if (mine !== seq) return;
     if (!blob) return toast('合成失敗，請重試');
-    const name = `${md(s.time).replace('/','')}_${hm(s.time).replace(':','')}_${b}_${it}.jpg`.replace(/[\\/:*?"<>|\s]/g, '_');
+    const name = `${md(s.time).replace('/','')}_${hm(s.time).replace(':','')}_${b}_${it}.jpg`.replace(/[\/:*?"<>|\s]/g, '_');
     s.file = new File([blob], name, {type: 'image/jpeg'});
-    URL.revokeObjectURL($('pimg').src);
-    $('pimg').src = URL.createObjectURL(blob);
     if (s.itemId === 'in' || s.itemId === 'out') dbPut(`${day.date}|${s.branchId}|${s.itemId}`, {blob, time: s.time.getTime(), name}).then(refreshCount);
     updatePreview();
   }, 'image/jpeg', 0.9);
 }
+
+/* ---------- 用手指拖動浮水印位置 ---------- */
+// 預覽畫布用 object-fit: contain，換算時要扣掉上下或左右的黑邊
+function toPhoto(e) {
+  const c = $('pimg'), r = c.getBoundingClientRect(), k = Math.min(r.width / c.width, r.height / c.height);
+  return {x: (e.clientX - r.left - (r.width - c.width * k) / 2) / k, y: (e.clientY - r.top - (r.height - c.height * k) / 2) / k, k};
+}
+function hitBox(p) {
+  if (!shot || !shot.boxes || !shot.file && !drag) return null;
+  const slop = 16 / p.k; // 手指誤差：螢幕上多算 16 點
+  for (const key of ['det', 'main']) {
+    const b = shot.boxes[key];
+    if (b && p.x >= b.x - slop && p.x <= b.x + b.w + slop && p.y >= b.y - slop && p.y <= b.y + b.h + slop) return key;
+  }
+  return null;
+}
+let drag = null, dragFrame = 0;
+// 按在框上時擋掉畫面捲動，其他地方照常可以捲
+$('pimg').addEventListener('touchstart', e => { if (e.touches.length === 1 && hitBox(toPhoto(e.touches[0]))) e.preventDefault(); }, {passive: false});
+$('pimg').addEventListener('pointerdown', e => {
+  const p = toPhoto(e), key = hitBox(p); if (!key) return;
+  const b = shot.boxes[key];
+  drag = {key, id: e.pointerId, sx: p.x, sy: p.y, bx: b.x, by: b.y, moved: false};
+  $('pimg').setPointerCapture(e.pointerId);
+});
+$('pimg').addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const p = toPhoto(e), b = shot.boxes[drag.key];
+  const fx = b.rx ? Math.min(1, Math.max(0, (drag.bx + p.x - drag.sx - b.margin) / b.rx)) : 0;
+  const fy = b.ry ? Math.min(1, Math.max(0, (drag.by + p.y - drag.sy - b.margin) / b.ry)) : 0;
+  cfg.wmPos = {main: wmPos('main'), det: wmPos('det'), [drag.key]: [fx, fy]};
+  if (!drag.moved) { drag.moved = true; ++seq; shot.file = null; updatePreview(); }
+  if (!dragFrame) dragFrame = requestAnimationFrame(() => { dragFrame = 0; if (shot) drawShot(shot); });
+});
+function endDrag(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const moved = drag.moved; drag = null;
+  if (!moved) return;
+  // 位置記住，下一張沿用；照片內容變了，要重新存相簿、傳 LINE
+  const r = day.visits[shot.branchId].items[shot.itemId]; if (r) r.saved = r.sent = false;
+  save(); render(); compose();
+}
+$('pimg').addEventListener('pointerup', endDrag);
+$('pimg').addEventListener('pointercancel', endDrag);
+$('pwmReset').onclick = () => {
+  if (!shot) return;
+  delete cfg.wmPos;
+  const r = day.visits[shot.branchId].items[shot.itemId]; if (r) r.saved = r.sent = false;
+  save(); render(); compose(); toast('浮水印已回到原本的位置');
+};
 function updatePreview() {
   const ready = !!(shot && shot.file) && !shot.needConfirm;
   $('psave').disabled = $('pline').disabled = !ready;
@@ -1005,7 +1102,7 @@ function updatePreview() {
   $('pline').textContent = r.sent ? '已傳 LINE' : '2 傳到 LINE';
   const stale = !shot.needConfirm && notToday(shot);
   $('pwarn').innerHTML = (shot.needConfirm ? '<div class="alert bad" style="margin:0 0 12px">這張照片沒有拍攝時間，目前填的是現在時間，請確認或修改</div>' : '')
-    + (stale ? `<div class="alert bad" style="margin:0 0 12px">這張照片是 ${md(shot.time)} 拍的，不是今天，請確認有沒有選錯</div>` : '') +`<div class="sub" style="margin-bottom:8px">${esc(shotInfo().b)}</div>`;
+    + (stale ? `<div class="alert bad" style="margin:0 0 12px">這張照片是 ${md(shot.time)} 拍的，不是今天，請確認有沒有選錯</div>` : '') +`<div class="bigbranch">${esc(shotInfo().b)}</div>`;
 }
 async function shareFile(f) {
   if (navigator.canShare && navigator.canShare({files: [f]})) {
@@ -1198,7 +1295,7 @@ $('pconfirm').onclick = () => { shot.needConfirm = false; recordAttendance(); sa
 $('psave').onclick = () => share('saved');
 $('pline').onclick = () => share('sent');
 $('pcopy').onclick = () => {
-  const {b, it} = shotInfo(), r = day.visits[shot.branchId].items[shot.itemId] || {};
+  const {b, it} = shotInfo(), r = day.visits[shot.branchId].items[detKey(shot.itemId)] || {};
   const head = cfg.caption.replace(/\{日期\}/g, md(shot.time)).replace(/\{時間\}/g, hm(shot.time)).replace(/\{分店\}/g, b).replace(/\{項目\}/g, it);
   const det = itemCfg(shot.itemId).detail;
   if (det && detMissing(det, r.detail)) return toast('請先填完滯留資料');
