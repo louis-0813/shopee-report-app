@@ -33,6 +33,15 @@ KEEP_DAYS = 70
 WEEKDAY = '一二三四五六日'
 
 
+def check_branches(b, where):
+    """分店要是不含空白的簡稱清單，例如 ["文福", "文化"]，不能寫成 "文福/文化" 這種字串"""
+    if not isinstance(b, list) or not b:
+        fail(f'{where} 的 branches 要是分店簡稱的清單，例如 ["文福", "文化"]')
+    for x in b:
+        if not isinstance(x, str) or not x.strip() or re.search(r'[\s/、,]', x):
+            fail(f'{where} 的分店「{x}」格式不對，要是不含空白和斜線的簡稱')
+
+
 def fail(msg):
     sys.exit(f'錯誤：{msg}')
 
@@ -57,8 +66,7 @@ def check(week):
         for k in ('start', 'end'):
             if not re.fullmatch(r'\d{2}:\d{2}', s.get(k, '')):
                 fail(f'{want} 的 {k} 要是 HH:MM')
-        if not s.get('branches'):
-            fail(f'{want} 沒有分店')
+        check_branches(s.get('branches'), want)
     extra = week.setdefault('extra', [])
     for s in extra:
         try:
@@ -70,11 +78,16 @@ def check(week):
         for k in ('start', 'end'):
             if not re.fullmatch(r'\d{2}:\d{2}', s.get(k, '')):
                 fail(f'extra {s["date"]} 的 {k} 要是 HH:MM')
-        if not s.get('branches'):
-            fail(f'extra {s["date"]} 沒有分店')
+        check_branches(s.get('branches'), f'extra {s["date"]}')
         s['extra'] = True
     for k in ('redistribute', 'no_ndd'):
-        week.setdefault(k, [])
+        v = week.setdefault(k, [])
+        if not isinstance(v, list) or not all(isinstance(x, str) and x.strip() for x in v):
+            fail(f'{k} 要是分店簡稱的清單，例如 ["清湖", "文化"]')
+        week[k] = [re.sub(r'\s', '', x) for x in v]
+    if not week['redistribute']:
+        # App 把空清單當作「沒讀到表頭」，不會自動跳過包裹重新分配
+        print('注意：redistribute 是空的，App 不會自動跳過包裹重新分配；請確認班表表頭「包裹重新分配門市」', file=sys.stderr)
     week.setdefault('region', '')
     return week
 

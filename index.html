@@ -563,12 +563,12 @@ const isDone = r => !!r && (r.manual || (r.saved && r.sent));
 const linkSkipped = (it, v) => !!(it.link && v.tasks[it.link] === 'skip');
 const itemDone = (it, v) => linkSkipped(it, v) || isDone(v.items[it.id]);
 
-let toastTimer;
+// 計時器存在函式本身（函式宣告會提升），設定升級在前面呼叫 toast() 也不會出錯
 function toast(msg) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;
   const open = [...document.querySelectorAll('dialog[open]')].pop();
   (open || document.body).appendChild(t);
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 1800);
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.hidden = true, 1800);
 }
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); }
@@ -584,7 +584,9 @@ async function copy(text) {
 /* ---------- 班表（每週由排程任務更新 schedule.json） ---------- */
 const WD = '日一二三四五六';
 let sched = (() => { try { return JSON.parse(localStorage.getItem('report.sched')); } catch { return null; } })();
-const allShifts = () => sched && Array.isArray(sched.shifts) ? [...(sched.extra || []), ...sched.shifts].sort((a, b) => a.date < b.date ? -1 : 1) : [];
+// 班表分店一律整理成去掉空白的字串清單，格式不對時不會讓畫面出錯
+const shiftBranches = b => (Array.isArray(b) ? b : typeof b === 'string' ? b.split(/[\/、,，]/) : []).map(x => String(x).replace(/\s/g, '')).filter(Boolean);
+const allShifts = () => sched && Array.isArray(sched.shifts) ? [...(Array.isArray(sched.extra) ? sched.extra : []), ...sched.shifts].filter(x => x && x.date).map(x => x.off ? x : {...x, branches: shiftBranches(x.branches)}).sort((a, b) => a.date < b.date ? -1 : 1) : [];
 const todayShift = () => allShifts().find(x => x.date === day.date) || null;
 // 班表上的分店是簡稱（例如「文福」），對應到設定裡的分店（例如「鳳山 文福」）
 function schedBranch(short) {
@@ -595,18 +597,22 @@ function schedShortOf(id) {
   const s = todayShift(); if (!s || s.off) return '';
   return s.branches.find(x => { const b = schedBranch(x); return b && b.id === id; }) || '';
 }
+// 「包裹重新分配門市」清單；空的表示排程沒讀到表頭，當作不知道，不自動跳過
+const redistList = () => sched && Array.isArray(sched.redistribute) && sched.redistribute.length ? sched.redistribute.map(x => String(x).replace(/\s/g, '')) : null;
 function applySched() {
-  const s = todayShift(); if (!s || s.off) return;
+  const s = todayShift(); if (!s || s.off || !s.branches.length) return;
   let changed = false;
   for (const short of s.branches) if (!schedBranch(short)) { cfg.branches.push({id: uid(), name: `${sched.region || ''} ${short}`.trim()}); changed = true; }
-  const ids = s.branches.map(x => schedBranch(x).id);
-  if (!day.current || !branch()) { day.current = ids[0]; changed = true; }
+  const ids = s.branches.map(x => (schedBranch(x) || {}).id);
+  if ((!day.current || !branch()) && ids[0]) { day.current = ids[0]; changed = true; }
   // 不在「包裹重新分配門市」的分店，第一次進來時自動跳過那一步（可按復原）
   s.branches.forEach((short, i) => {
+    if (!ids[i]) return;
     const v = day.visits[ids[i]] || (day.visits[ids[i]] = {items: {}, tasks: {}, locked: false});
     if (v.schedApplied) return;
     v.schedApplied = true; changed = true;
-    if (Array.isArray(sched.redistribute) && !sched.redistribute.includes(short) && cfg.flow.some(f => f.id === 'f10') && !v.tasks.f10) v.tasks.f10 = 'skip';
+    const rd = redistList();
+    if (rd && !rd.includes(short) && cfg.flow.some(f => f.id === 'f10') && !v.tasks.f10) v.tasks.f10 = 'skip';
   });
   if (changed) save();
 }
@@ -631,7 +637,7 @@ function renderSched() {
     // 本店注意事項併在分店路線後面，例如「文福 → 文化・本店沒有隔日到貨(NDD)、要做包裹重新分配」
     const short = schedShortOf(day.current), notes = [];
     if (short && Array.isArray(sched.no_ndd) && sched.no_ndd.includes(short)) notes.push('沒有隔日到貨(NDD)');
-    if (short && Array.isArray(sched.redistribute)) notes.push(sched.redistribute.includes(short) ? '要做包裹重新分配' : '不用包裹重新分配，已自動跳過');
+    if (short && redistList()) notes.push(redistList().includes(short) ? '要做包裹重新分配' : '不用包裹重新分配，已自動跳過');
     $('tsMain').textContent = `今天 ${s.start}–${s.end}`;
     $('tsSub').textContent = s.branches.join(' → ') + (notes.length ? '・本店' + notes.join('、') : '');
   }
