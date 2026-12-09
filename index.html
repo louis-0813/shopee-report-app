@@ -43,12 +43,33 @@ h2 .mono{color:var(--mute)}
 .slots i{flex:1;height:4px;border-radius:2px;background:var(--slot);position:relative;overflow:hidden}
 .slots i::after{content:"";position:absolute;inset:0;background:var(--acc);transform:scaleX(0);transform-origin:left;transition:transform .4s var(--ease);transition-delay:var(--d,0ms)}
 .slots i.on::after{transform:scaleX(1)}
-.ov{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
-.ov>div{background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+.ov{display:grid;grid-template-columns:repeat(3,1fr);margin-top:12px;background:var(--s1);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.ov>div{padding:12px;border-left:1px solid var(--line);min-width:0}
+.ov>div:first-child{border-left:0}
 .ov small{display:block;font-size:12px;line-height:16px;color:var(--mute)}
-.ov b{display:block;font-size:28px;line-height:36px;font-weight:600;margin-top:4px}
-.ov b .u{font-size:14px;font-weight:400;color:var(--mute);margin-left:4px}
-.ov>div>span{display:block;font-size:12px;line-height:16px;color:var(--mute);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov b{display:block;font-size:24px;line-height:32px;font-weight:500;margin-top:2px}
+.ov b .u{font-size:13px;font-weight:400;color:var(--mute);margin-left:2px}
+.ov>div>span{display:block;font-size:12px;line-height:16px;color:var(--mute);margin-top:2px}
+/* 截止倒數卡片與今晚時間線 */
+.due{padding:16px;margin-top:16px}
+.due small{display:block;font-size:12px;line-height:16px;color:var(--mute)}
+.due .big{display:flex;align-items:baseline;gap:8px;margin-top:4px}
+.due .big b{font-size:44px;line-height:48px;font-weight:500;color:var(--warn)}
+.due .big span{font-size:15px;color:var(--sub)}
+.due.bad .big b,.due.bad small{color:var(--bad)}
+.due .what{margin-top:4px;line-height:22px}
+.due .also{font-size:13px;line-height:20px;color:var(--mute);margin-top:2px}
+.tl{position:relative;height:48px;margin:16px 4px 0}
+.tl .rail,.tl .past{position:absolute;left:0;top:10px;height:4px;border-radius:2px;background:var(--slot)}
+.tl .rail{right:0}
+.tl .past{background:var(--mute)}
+.tl .tk{position:absolute;top:4px;width:2px;height:16px;margin-left:-1px;border-radius:1px;background:var(--sub)}
+.tl .tk.done{background:var(--mute);opacity:.6}
+.tl .tk.next{width:4px;margin-left:-2px;height:20px;top:2px;background:var(--warn)}
+.tl .lb{position:absolute;top:28px;transform:translateX(-50%);font-size:11px;line-height:16px;color:var(--mute);white-space:nowrap}
+.tl .lb.l{transform:none}.tl .lb.r{transform:translateX(-100%)}
+.tl .lb.next{color:var(--warn)}
+.tl .nowdot{position:absolute;top:6px;width:12px;height:12px;margin-left:-6px;border-radius:6px;background:var(--ink);border:3px solid var(--s1)}
 .chart{padding:16px}
 .chart .plot{position:relative;height:120px;display:flex;align-items:flex-end;gap:2px;border-bottom:1px solid var(--line)}
 .chart .plot::before{content:"";position:absolute;left:0;right:0;top:0;border-top:1px dashed var(--line)}
@@ -78,7 +99,9 @@ h2 .mono{color:var(--mute)}
 .step .nm{display:flex;gap:8px;line-height:24px}
 .step .idx{font-size:13px;color:var(--mute);flex:none}
 .step .note{display:block;font-size:13px;line-height:20px;color:var(--mute);padding-left:28px}
-.step .note.must{color:var(--acc)}
+.step .note.must,.step .note .must{color:var(--acc)}
+.step .note.one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.step.cur .tm{color:var(--warn)}
 .step.done .nm{color:var(--mute)}
 .step .side{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
 .step .tm{font-size:13px;line-height:24px;color:var(--sub)}
@@ -120,7 +143,6 @@ label.f>small{display:block;font-size:12px;color:var(--mute);margin-bottom:4px}
 .wk.today{background:var(--s2)}
 .wk.today .d,.wk.today .b{color:var(--ink);font-weight:500}
 .wk .t{display:block;font-size:13px;color:var(--mute)}
-#schedNote .note{display:block}
 pre{margin:0;white-space:pre-wrap;font-size:14px;line-height:22px;background:var(--s2);border-radius:10px;padding:12px}
 .sub{color:var(--mute);font-size:13px}
 #fab{position:fixed;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:8;width:64px;height:64px;border-radius:32px;background:var(--acc);color:var(--on-acc);display:grid;place-items:center;box-shadow:0 4px 16px rgba(0,0,0,.22)}
@@ -194,17 +216,21 @@ button.hist:active{background:var(--s2)}
   <div class="chips" id="chips"></div>
 </header>
 <main>
-  <div id="alerts"></div>
+  <div class="card due" id="due" hidden>
+    <small id="dueHd"></small>
+    <div class="big"><b class="mono" id="dueLeft"></b><span id="dueUnit"></span></div>
+    <div class="what" id="dueName"></div>
+    <div id="dueAlso"></div>
+    <div class="tl" id="dueTl"></div>
+  </div>
   <div class="ov" id="overview" hidden>
     <div><small>完成分店</small><b class="mono" id="ovStore"></b><span id="ovStoreSub"></span></div>
     <div><small>今日進貨</small><b class="mono" id="ovIn"></b><span id="ovInSub"></span></div>
     <div><small>今日滯留</small><b class="mono" id="ovStay"></b><span id="ovStaySub"></span></div>
-    <div><small>本月工時</small><b class="mono" id="ovHour"></b><span id="ovHourSub"></span></div>
   </div>
   <div class="card" id="todayShift" hidden><button class="item" id="btnWeek"><span class="grow"><span class="nm" id="tsMain"></span><span class="dl" id="tsSub"></span></span><span class="st">本週班表</span></button></div>
   <div id="setupHint" class="card hint" hidden>第一次使用，請按右上角設定，填入姓名並新增分店，例如「鳳山 北昌」</div>
   <div id="visit" hidden>
-    <div class="card hint" id="schedNote" hidden style="margin-top:16px"></div>
     <h2><span>作業流程</span><span class="mono" id="flowProg"></span></h2>
     <div class="slots" id="flowSlots"></div>
     <div class="card" id="tasks"></div>
@@ -601,12 +627,14 @@ function renderSched() {
   if (!sched) return;
   if (!s) { $('tsMain').textContent = '今天不在班表週期內'; $('tsSub').textContent = `目前班表是 ${sched.label || ''}，等排程更新`; }
   else if (s.off) { $('tsMain').textContent = '今天' + (s.label || '休假'); $('tsSub').textContent = '班表 ' + (sched.label || ''); }
-  else { $('tsMain').textContent = `今天 ${s.start}–${s.end}`; $('tsSub').textContent = s.branches.join(' → '); }
-  const short = schedShortOf(day.current), notes = [];
-  if (short && Array.isArray(sched.no_ndd) && sched.no_ndd.includes(short)) notes.push('本店沒有隔日到貨(NDD)');
-  if (short && Array.isArray(sched.redistribute)) notes.push(sched.redistribute.includes(short) ? '本店要做包裹重新分配' : '本店不用包裹重新分配，已自動跳過');
-  $('schedNote').hidden = !notes.length;
-  $('schedNote').innerHTML = notes.map(n => `<span class="note">${esc(n)}</span>`).join('');
+  else {
+    // 本店注意事項併在分店路線後面，例如「文福 → 文化・本店沒有隔日到貨(NDD)、要做包裹重新分配」
+    const short = schedShortOf(day.current), notes = [];
+    if (short && Array.isArray(sched.no_ndd) && sched.no_ndd.includes(short)) notes.push('沒有隔日到貨(NDD)');
+    if (short && Array.isArray(sched.redistribute)) notes.push(sched.redistribute.includes(short) ? '要做包裹重新分配' : '不用包裹重新分配，已自動跳過');
+    $('tsMain').textContent = `今天 ${s.start}–${s.end}`;
+    $('tsSub').textContent = s.branches.join(' → ') + (notes.length ? '・本店' + notes.join('、') : '');
+  }
 }
 function openWeek() {
   if (!sched) return;
@@ -655,8 +683,6 @@ function renderOverview() {
   for (const id of ids) { const v = day.visits[id]; if (!v) continue; const x = intakeOf(v); if (v.intake) { ib += x.box; ir += x.bare; } sb += x.st.box; sr += x.st.bare; }
   $('ovIn').textContent = ib + ir; $('ovInSub').textContent = `物流箱 ${ib}、裸箱 ${ir}`;
   $('ovStay').textContent = sb + sr; $('ovStaySub').textContent = `物流箱 ${sb}、裸箱 ${sr}`;
-  const {sum, days} = monthTotal(day.date.slice(0, 7));
-  $('ovHour').textContent = fmtH(sum); $('ovHourSub').textContent = `${+day.date.slice(5, 7)} 月，${days} 天`;
 }
 
 /* ---------- 主畫面 ---------- */
@@ -677,10 +703,14 @@ function render() {
   if (b) {
     const v = visit(), n = cfg.items.filter(i => itemDone(i, v)).length;
     $('flowProg').textContent = `${cfg.flow.filter(f => v.tasks[f.id]).length} / ${cfg.flow.length}`;
+    // 第一個還沒完成的步驟說明全部展開；其他未完成的併成一行，太長用「…」截斷
+    const cur = cfg.flow.findIndex(f => !v.tasks[f.id]);
     $('tasks').innerHTML = cfg.flow.map((f, k) => {
       const st = v.tasks[f.id], skip = st === 'skip';
-      const notes = st ? '' : (f.notes || '').split('\n').filter(x => x.trim()).map(x => `<span class="note">${esc(x)}</span>`).join('') + (f.must ? '<span class="note must">務必完成</span>' : '');
-      return `<label class="step ${st ? 'done' : ''}"><input type="checkbox" data-task="${f.id}" ${st === true ? 'checked' : ''} ${skip ? 'disabled' : ''}><span class="grow"><span class="nm"><span class="idx mono">${pad(k + 1)}</span><span>${esc(f.name)}</span></span>${notes}</span><span class="side"><span class="tm mono">${skip ? '已跳過' : timeLabel(f)}</span>${f.optional && st !== true ? `<button type="button" class="skip" data-skip="${f.id}">${skip ? '復原' : '跳過'}</button>` : ''}</span></label>`;
+      const lines = (f.notes || '').split('\n').filter(x => x.trim()).map(esc), must = f.must ? '<span class="must">務必完成</span>' : '';
+      const notes = st ? '' : k === cur ? lines.map(x => `<span class="note">${x}</span>`).join('') + (f.must ? '<span class="note must">務必完成</span>' : '')
+        : lines.length || must ? `<span class="note one">${[...lines, must].filter(Boolean).join('・')}</span>` : '';
+      return `<label class="step ${st ? 'done' : ''} ${k === cur ? 'cur' : ''}"><input type="checkbox" data-task="${f.id}" ${st === true ? 'checked' : ''} ${skip ? 'disabled' : ''}><span class="grow"><span class="nm"><span class="idx mono">${pad(k + 1)}</span><span>${esc(f.name)}</span></span>${notes}</span><span class="side"><span class="tm mono">${skip ? '已跳過' : timeLabel(f)}</span>${f.optional && st !== true ? `<button type="button" class="skip" data-skip="${f.id}">${skip ? '復原' : '跳過'}</button>` : ''}</span></label>`;
     }).join('');
     $('progress').textContent = `${n} / ${cfg.items.length}`;
     setSlots('slots', cfg.items.map(i => itemDone(i, v)));
@@ -718,20 +748,46 @@ function flowTimes(v) {
   const at = t => { const [h, m] = t.split(':').map(Number); return Date.UTC(y, mo - 1, d, h, m); };
   return cfg.flow.filter(f => !v.tasks[f.id]).map(f => ({f, start: f.start ? at(f.start) : 0, end: f.deadline ? at(f.deadline) : 0}));
 }
+// 時間線：今天班表的上班時間（沒有就 18:00）到最後一個截止
+function dueTimeline(v, t, nextTime) {
+  const [y, mo, d] = day.date.split('-').map(Number);
+  const at = x => { const [h, m] = x.split(':').map(Number); return Date.UTC(y, mo - 1, d, h, m); };
+  const ts = todayShift(), times = {};
+  for (const f of cfg.flow) if (f.deadline) (times[f.deadline] ||= []).push(!!v.tasks[f.id]);
+  const keys = Object.keys(times).sort();
+  if (!keys.length) return '';
+  const startT = ts && !ts.off && /^\d\d:\d\d$/.test(ts.start || '') ? ts.start : '18:00';
+  const a = Math.min(at(startT), at(keys[0])), b = Math.max(at(keys[keys.length - 1]), a + 3600e3);
+  const pc = x => Math.max(0, Math.min(100, (x - a) / (b - a) * 100));
+  let html = `<div class="rail"></div><div class="past" style="width:${pc(t)}%"></div>`;
+  for (const k of keys) html += `<i class="tk ${times[k].every(Boolean) ? 'done' : k === nextTime ? 'next' : ''}" style="left:${pc(at(k))}%"></i>`;
+  if (t > a && t < b) html += `<span class="nowdot" style="left:${pc(t)}%"></span>`;
+  // 標籤：起點、終點、下一個截止優先，其他離得夠遠才標，避免字疊在一起
+  const want = [startT, keys[keys.length - 1], nextTime, ...keys].filter((x, i, arr) => x && arr.indexOf(x) === i), placed = [];
+  for (const k of want) {
+    const p = pc(at(k));
+    if (placed.some(q => Math.abs(q - p) < 14)) continue;
+    placed.push(p);
+    html += `<span class="lb mono ${p < 6 ? 'l' : p > 94 ? 'r' : ''} ${k === nextTime ? 'next' : ''}" style="left:${p}%">${k}</span>`;
+  }
+  return html;
+}
+let dueOnScreen = false;
 const REMIND = [0, 10, 30]; // 截止前 30、10 分鐘，以及截止當下
 const STALE = 60; // 超過截止幾分鐘後不再提醒、不再顯示
 function tick() {
   const now = nowTP(), t = now.getTime();
   $('clock').textContent = `${md(now)} ${hm(now)}　晚班`;
-  const b = branch(); let html = '', next = null, pop = null;
+  const b = branch(); let next = null, pop = null, v = null;
+  const groups = {};
   if (b) {
-    const v = visit(), groups = {};
+    v = visit();
     for (const x of flowTimes(v)) {
       if (x.end) {
         const left = Math.ceil((x.end - t) / 60000);
-        if (left <= -STALE) continue; // 超過截止 1 小時就不再顯示，避免紅框一直堆著
+        if (left <= -STALE) continue; // 超過截止 1 小時就不再顯示
         if (!next || x.end < next.end) next = {...x, left};
-        if (left <= 60) (groups[x.f.deadline] ||= {left, names: []}).names.push(x.f.name);
+        (groups[x.f.deadline] ||= {left, names: []}).names.push(x.f.name);
         const th = REMIND.find(m => left <= m);
         const key = `${day.current}|${x.f.id}|${th}`;
         if (th !== undefined &&!(day.notified || {})[key] && !pop) pop = {x, left, key, kind: 'end'};
@@ -741,14 +797,28 @@ function tick() {
         if (!(day.notified || {})[key] && !pop) pop = {x, left: 0, key, kind: 'start'};
       }
     }
-    for (const time of Object.keys(groups).sort()) {
-      const {left, names} = groups[time];
-      html += `<div class="alert ${left <= 15 ? 'bad' : ''}"><span class="t mono">${time}</span><span class="grow"><b>${left > 0 ? '剩 ' + left + ' 分鐘' : '已超過'}</b>　${esc(names.join('、'))}</span></div>`;
-    }
   }
-  $('alerts').innerHTML = html;
+  // 截止倒數卡片：下一個截止、同時截止的其他步驟、1 小時內接著的截止
+  const due = $('due');
+  due.hidden = !next;
+  if (next) {
+    const time = next.f.deadline, g = groups[time], left = next.left;
+    due.className = 'card due' + (left <= 15 ? ' bad' : '');
+    $('dueHd').textContent = left > 0 ? `下一個截止 ${time}` : `已超過截止 ${time}`;
+    const n = Math.abs(left);
+    if (left > 0 && n >= 60) { $('dueLeft').textContent = Math.floor(n / 60); $('dueUnit').textContent = `小時 ${n % 60} 分`; }
+    else { $('dueLeft').textContent = n; $('dueUnit').textContent = '分鐘'; }
+    $('dueName').textContent = g.names[0];
+    const also = [];
+    if (g.names.length > 1) also.push('同時截止：' + g.names.slice(1).join('、'));
+    const after = Object.keys(groups).sort().find(k => k > time && groups[k].left <= 60);
+    if (after) also.push(`接著 ${after}：` + groups[after].names.join('、'));
+    $('dueAlso').innerHTML = also.map(x => `<div class="also">${esc(x)}</div>`).join('');
+    $('dueTl').innerHTML = dueTimeline(v, t, time);
+  }
+  // 頁首那行小字：卡片在畫面上時先藏起來，滑到看不到卡片才出現
   const nd = $('nextDl');
-  nd.hidden = !next;
+  nd.hidden = !next || dueOnScreen;
   if (next) {
     nd.className = 'nextdl' + (next.left <= 15 ? ' bad' : '');
     nd.innerHTML = `<span class="mono">${next.f.deadline}　${next.left > 0 ? fmtLeft(next.left) : '已超過'}</span><span class="grow">${esc(next.f.name)}</span>`;
@@ -1284,6 +1354,7 @@ $('hPrev').onclick = () => shiftMonth(-1);
 $('hNext').onclick = () => shiftMonth(1);
 $('rmDone').onclick = () => { if (remindFlow) { visit().tasks[remindFlow] = true; save(); } $('dRemind').close(); render(); };
 $('nextDl').onclick = () => $('tasks').scrollIntoView({block: 'start'});
+if ('IntersectionObserver' in window) new IntersectionObserver(es => { const on = es[0].isIntersecting; if (on !== dueOnScreen) { dueOnScreen = on; tick(); } }, {rootMargin: '-160px 0px 0px 0px'}).observe($('due'));
 $('mSrc').onchange = e => {
   const k = e.target.dataset.key; if (!k) return;
   M.sel = e.target.checked ? [...M.sel, k] : M.sel.filter(x => x !== k);
