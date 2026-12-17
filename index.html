@@ -210,7 +210,7 @@ button.hist:active{background:var(--s2)}
 <header>
   <div class="row">
     <div class="grow"><span id="branchTitle">請選擇分店</span><span id="clock" class="mono"></span></div>
-    <button class="hdhour" id="hdHourBtn" aria-label="出勤紀錄"><small>本期工時</small><b class="mono" id="hdHour"></b><small class="mono" id="hdPay"></small></button>
+    <button class="hdhour" id="hdHourBtn" aria-label="出勤紀錄"><small>本月工時</small><b class="mono" id="hdHour"></b><small class="mono" id="hdPay"></small></button>
     <button class="icon-btn" id="btnSettings" aria-label="設定"><svg class="ic"><use href="#i-set"/></svg></button>
   </div>
   <div class="nextdl" id="nextDl" hidden></div>
@@ -377,7 +377,7 @@ button.hist:active{background:var(--s2)}
 <dialog id="dHist">
   <div class="sh"><h3>出勤紀錄</h3><button class="icon-btn" data-close aria-label="關閉"><svg class="ic"><use href="#i-x"/></svg></button></div>
   <div class="stack">
-    <div class="row"><button class="btn" id="hPrev" aria-label="上一期">上一期</button><strong class="grow mono" id="hMonth" style="text-align:center"></strong><button class="btn" id="hNext" aria-label="下一期">下一期</button></div>
+    <div class="row"><button class="btn" id="hPrev" aria-label="上個月">上個月</button><strong class="grow mono" id="hMonth" style="text-align:center"></strong><button class="btn" id="hNext" aria-label="下個月">下個月</button></div>
     <div class="card"><div class="stat"><div><small>總工時</small><b class="mono" id="hTotal"></b></div><div><small>上班天數</small><b class="mono" id="hDays"></b></div><div><small>薪水（元）</small><b class="mono" id="hPay"></b></div></div><div class="sub" id="hWage" style="padding:0 16px 12px"></div></div>
     <div class="card chart" id="hChart"></div>
     <button class="btn" id="hAdd">補登一天</button>
@@ -621,20 +621,25 @@ function schedShortOf(id) {
 }
 // 「包裹重新分配門市」清單；空的表示排程沒讀到表頭，當作不知道，不自動跳過
 const redistList = () => sched && Array.isArray(sched.redistribute) && sched.redistribute.length ? sched.redistribute.map(x => String(x).replace(/\s/g, '')) : null;
+// 「沒有隔日到貨門市」清單
+const noNdd = short => !!(sched && Array.isArray(sched.no_ndd) && sched.no_ndd.some(x => String(x).replace(/\s/g, '') === short));
 function applySched() {
   const s = todayShift(); if (!s || s.off || !s.branches.length) return;
   let changed = false;
   for (const short of s.branches) if (!schedBranch(short)) { cfg.branches.push({id: uid(), name: `${sched.region || ''} ${short}`.trim()}); changed = true; }
   const ids = s.branches.map(x => (schedBranch(x) || {}).id);
   if ((!day.current || !branch()) && ids[0]) { day.current = ids[0]; changed = true; }
-  // 不在「包裹重新分配門市」的分店，第一次進來時自動跳過那一步（可按復原）
+  // 不在「包裹重新分配門市」的跳過 f10，「沒有隔日到貨門市」的跳過打包 f1；各只自動跳過一次，按復原後不再跳
   s.branches.forEach((short, i) => {
     if (!ids[i]) return;
     const v = day.visits[ids[i]] || (day.visits[ids[i]] = {items: {}, tasks: {}, locked: false});
-    if (v.schedApplied) return;
-    v.schedApplied = true; changed = true;
-    const rd = redistList();
-    if (rd && !rd.includes(short) && cfg.flow.some(f => f.id === 'f10') && !v.tasks.f10) v.tasks.f10 = 'skip';
+    const rd = redistList(), auto = (flag, id) => {
+      if (v[flag] || !cfg.flow.some(f => f.id === id)) return;
+      v[flag] = true; changed = true;
+      if (!v.tasks[id]) v.tasks[id] = 'skip';
+    };
+    if (rd && !rd.includes(short)) auto('schedApplied', 'f10');
+    if (noNdd(short)) auto('nddApplied', 'f1');
   });
   if (changed) save();
 }
@@ -658,10 +663,10 @@ function renderSched() {
   else {
     // 本店注意事項併在分店路線後面，例如「文福 → 文化・本店沒有隔日到貨(NDD)、要做包裹重新分配」
     const short = schedShortOf(day.current), notes = [];
-    if (short && Array.isArray(sched.no_ndd) && sched.no_ndd.includes(short)) notes.push('沒有隔日到貨(NDD)');
+    if (short && noNdd(short)) notes.push('沒有隔日到貨(NDD)，已自動跳過打包');
     if (short && redistList()) notes.push(redistList().includes(short) ? '要做包裹重新分配' : '不用包裹重新分配，已自動跳過');
     $('tsMain').textContent = `今天 ${s.start}–${s.end}`;
-    $('tsSub').textContent = s.branches.join(' → ') + (notes.length ? '・本店' + notes.join('、') : '');
+    $('tsSub').textContent = s.branches.join(' → ') + (notes.length ? '・本店' + notes.join('；') : '');
   }
 }
 function openWeek() {
@@ -738,7 +743,7 @@ function render() {
       const lines = (f.notes || '').split('\n').filter(x => x.trim()).map(esc), must = f.must ? '<span class="must">務必完成</span>' : '';
       const notes = st ? '' : k === cur ? lines.map(x => `<span class="note">${x}</span>`).join('') + (f.must ? '<span class="note must">務必完成</span>' : '')
         : lines.length || must ? `<span class="note one">${[...lines, must].filter(Boolean).join('・')}</span>` : '';
-      return `<label class="step ${st ? 'done' : ''} ${k === cur ? 'cur' : ''}"><input type="checkbox" data-task="${f.id}" ${st === true ? 'checked' : ''} ${skip ? 'disabled' : ''}><span class="grow"><span class="nm"><span class="idx mono">${pad(k + 1)}</span><span>${esc(f.name)}</span></span>${notes}</span><span class="side"><span class="tm mono">${skip ? '已跳過' : timeLabel(f)}</span>${f.optional && st !== true ? `<button type="button" class="skip" data-skip="${f.id}">${skip ? '復原' : '跳過'}</button>` : ''}</span></label>`;
+      return `<label class="step ${st ? 'done' : ''} ${k === cur ? 'cur' : ''}"><input type="checkbox" data-task="${f.id}" ${st === true ? 'checked' : ''} ${skip ? 'disabled' : ''}><span class="grow"><span class="nm"><span class="idx mono">${pad(k + 1)}</span><span>${esc(f.name)}</span></span>${notes}</span><span class="side"><span class="tm mono">${skip ? '已跳過' : timeLabel(f)}</span>${(f.optional || skip || (f.id === 'f1' && v.nddApplied)) && st !== true ? `<button type="button" class="skip" data-skip="${f.id}">${skip ? '復原' : '跳過'}</button>` : ''}</span></label>`;
     }).join('');
     $('progress').textContent = `${n} / ${cfg.items.length}`;
     setSlots('slots', cfg.items.map(i => itemDone(i, v)));
@@ -952,36 +957,36 @@ function workMin(a) {
 }
 const fmtMD = d => `${+d.slice(5, 7)}/${+d.slice(8)}`;
 const fmtH = m => `${Math.floor(m / 60)}H ${m % 60}M`;
-// 結算期：上個月 16 號到這個月 15 號（15 號結算），用結束那個月 'YYYY-MM' 當代號
-const periodOf = d => { let [y, m, dd] = d.split('-').map(Number); if (dd >= 16) { m++; if (m > 12) { m = 1; y++; } } return `${y}-${pad(m)}`; };
-const periodRange = p => { const [y, m] = p.split('-').map(Number); return [ymd(new Date(Date.UTC(y, m - 2, 16))), ymd(new Date(Date.UTC(y, m - 1, 15)))]; };
-const inPeriod = (d, p) => { const [a, b] = periodRange(p); return d >= a && d <= b; };
+// 薪水算整個月（1 號到月底），隔月 15 號匯款；月份用 'YYYY-MM' 當代號
+const periodOf = d => d.slice(0, 7);
+const periodRange = p => { const [y, m] = p.split('-').map(Number); return [ymd(new Date(Date.UTC(y, m - 1, 1))), ymd(new Date(Date.UTC(y, m, 0)))]; };
+const payDay = p => { const [y, m] = p.split('-').map(Number); return fmtMD(ymd(new Date(Date.UTC(y, m, 15)))); };
+const inPeriod = (d, p) => periodOf(d) === p;
 // 薪水 = 工時（分鐘換成小時）× 時薪，四捨五入到元
 const payOf = m => Math.round(m / 60 * (cfg.wage || 0));
 const money = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-let histMonth = ''; // 出勤紀錄視窗目前看的結算期
+let histMonth = ''; // 出勤紀錄視窗目前看的月份
 function monthTotal(p) {
   let sum = 0, days = 0;
   for (const [d, a] of Object.entries(att)) if (inPeriod(d, p)) { const w = workMin(a); if (w !== null) { sum += w; days++; } }
   return {sum, days, pay: payOf(sum)};
 }
 function renderHist() {
-  const [a, b] = periodRange(histMonth);
-  $('hMonth').textContent = `${fmtMD(a)}–${fmtMD(b)}`;
+  const [y, m] = histMonth.split('-').map(Number);
+  $('hMonth').textContent = `${y} 年 ${m} 月`;
   const {sum, days, pay} = monthTotal(histMonth);
   $('hTotal').textContent = fmtH(sum); $('hDays').textContent = days; $('hPay').textContent = money(pay);
-  $('hWage').textContent = `薪水以時薪 ${cfg.wage || 0} 元計算，可在設定修改`;
+  $('hWage').textContent = `通常 ${payDay(histMonth)} 匯款。以時薪 ${cfg.wage || 0} 元計算，可在設定修改`;
   renderChart();
   const rows = Object.keys(att).filter(d => inPeriod(d, histMonth)).sort().reverse();
   $('hList').innerHTML = rows.length ? '<div class="hist hd"><span>日期</span><span>上班</span><span>下班</span><span class="r">工時</span></div>' + rows.map(d => {
     const a = att[d], w = workMin(a);
     return `<button class="hist" data-att="${d}"><span class="mono">${+d.slice(5, 7)}/${+d.slice(8)}</span><span class="mono">${esc(a.start || '—')}</span><span class="mono">${esc(a.end || '—')}</span><span class="mono r">${w === null ? '—' : fmtH(w)}</span></button>`;
-  }).join('') : '<div class="hint">這一期還沒有紀錄</div>';
+  }).join('') : '<div class="hint">這個月還沒有紀錄</div>';
 }
 // 每天一條，今天用強調色，有上班的灰色，沒上班的淡色
 function renderChart() {
-  // 這一期從 16 號到 15 號，每天一條
-  const [a0] = periodRange(histMonth), [y, m, d0] = a0.split('-').map(Number), end = periodRange(histMonth)[1];
+  const [a0, end] = periodRange(histMonth), [y, m, d0] = a0.split('-').map(Number);
   const dates = []; for (let i = 0; ; i++) { const d = ymd(new Date(Date.UTC(y, m - 1, d0 + i))); if (d > end) break; dates.push(d); }
   const vals = dates.map(d => { const a = att[d]; const w = a ? workMin(a) : null; return w || 0; });
   const top = Math.max(480, ...vals), topH = Math.ceil(top / 60);
@@ -1028,7 +1033,7 @@ $('aeDel').onclick = () => {
   save(); render(); renderHist(); $('dAttEdit').close();
 };
 function shiftMonth(n) { const [y, m] = histMonth.split('-').map(Number), d = new Date(Date.UTC(y, m - 1 + n, 1)); histMonth = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}`; renderHist(); }
-function renderHistSum() { const p = periodOf(day.date), {sum, days, pay} = monthTotal(p), [a, b] = periodRange(p); $('histSum').textContent = `本期 ${fmtMD(a)}–${fmtMD(b)}：${days} 天，共 ${fmtH(sum)}，薪水 ${money(pay)} 元`; $('hdHour').textContent = fmtH(sum); $('hdPay').textContent = `${money(pay)} 元`; if (cfg.branches.length) renderOverview(); }
+function renderHistSum() { const p = periodOf(day.date), {sum, days, pay} = monthTotal(p); $('histSum').textContent = `本月：${days} 天，共 ${fmtH(sum)}，薪水 ${money(pay)} 元`; $('hdHour').textContent = fmtH(sum); $('hdPay').textContent = `${money(pay)} 元`; if (cfg.branches.length) renderOverview(); }
 
 /* ---------- 滯留資料 ---------- */
 const itemCfg = id => cfg.items.find(i => i.id === id) || {};
@@ -1054,7 +1059,21 @@ const rowOk = r => r.date && (r.box + r.bare) > 0 && r.reason;
 function detSum(d) { return norm(d).rows.filter(rowOk).reduce((a, r) => ({box: a.box + r.box, bare: a.bare + r.bare}), {box: 0, bare: 0}); }
 function detMissing(type, d) { return norm(d).rows.some(r => rowFilled(r) && !rowOk(r)); }
 const qty = (type, box, bare) => [box ? `物流箱 ${box}` : '', bare ? `${unitName(type)} ${bare}` : ''].filter(Boolean).join('、');
-function detText(type, d) {
+// 滯留日期表（借用滯留回報資料的項目）只寫日期和原因，不寫數量
+const dateOnly = id => !!itemCfg(id).detFrom;
+const dateOk = r => r.date && r.reason;
+const detBad = (id, d) => dateOnly(id) ? norm(d).rows.some(r => rowFilled(r) && !dateOk(r)) : detMissing(itemCfg(id).detail, d);
+function detHead(id, d) {
+  const rows = norm(d).rows, t = detSum(d);
+  if (dateOnly(id)) { const n = new Set(rows.filter(dateOk).map(r => r.date)).size; return n ? `${n} 個日期` : '無滯留'; }
+  return rows.some(rowOk) ? qty(itemCfg(id).detail, t.box, t.bare) : '無滯留';
+}
+function detText(id, d) {
+  const type = itemCfg(id).detail;
+  if (dateOnly(id)) {
+    const list = norm(d).rows.filter(dateOk).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0).map(r => `${mdOf(r.date)} ${r.reason}`);
+    return [...new Set(list)].join('\n') || '滯留：無';
+  }
   const rows = norm(d).rows.filter(rowOk), t = detSum(d);
   if (!rows.length) return '滯留：0';
   return `滯留：${qty(type, t.box, t.bare)}\n` + rows.slice().sort((a, b) => a.date < b.date ? -1 : 1).map(r => `${mdOf(r.date)} ${qty(type, r.box, r.bare)} ${r.reason}`).join('\n');
@@ -1067,14 +1086,14 @@ function renderDetInner(box, branchId, itemId) {
   const type = itemCfg(itemId).detail, el = $(box);
   if (!type || !branchId) { el.innerHTML = ''; return; }
   const r = day.visits[branchId].items[detKey(itemId)] || {}, d = norm(r.detail);
-  const at = `data-b="${branchId}" data-item="${detKey(itemId)}"`, t = detSum(d);
-  let h = `<div class="det" data-box="${box}"><div class="row"><span class="ttl grow">滯留</span><span class="sub mono" data-sum>${d.rows.some(rowOk) ? qty(type, t.box, t.bare) : '無滯留'}</span></div>`;
+  const at = `data-b="${branchId}" data-item="${detKey(itemId)}"`, only = dateOnly(itemId);
+  let h = `<div class="det" data-box="${box}" data-view="${itemId}"><div class="row"><span class="ttl grow">滯留</span><span class="sub mono" data-sum>${detHead(itemId, d)}</span></div>`;
   d.rows.forEach((x, i) => {
     h += `<div class="drow"><div class="row"><label class="f grow"><small>物流箱日期</small><input type="date" class="mono" ${at} data-d="date" data-i="${i}" value="${x.date}"></label><button type="button" class="btn quiet" data-del-row="${i}" ${at}>刪除</button></div>
-      <div class="three"><label class="f"><small>物流箱</small><input type="number" inputmode="numeric" min="0" class="mono" ${at} data-d="box" data-i="${i}" value="${x.box || ''}" placeholder="0"></label><label class="f"><small>${unitName(type)}</small><input type="number" inputmode="numeric" min="0" class="mono" ${at} data-d="bare" data-i="${i}" value="${x.bare || ''}" placeholder="0"></label><label class="f"><small>原因</small>${reasonSel(x.reason, at + ` data-d="reason" data-i="${i}"`)}</label></div></div>`;
+      ${only ? `<label class="f"><small>原因</small>${reasonSel(x.reason, at + ` data-d="reason" data-i="${i}"`)}</label>` : `<div class="three"><label class="f"><small>物流箱</small><input type="number" inputmode="numeric" min="0" class="mono" ${at} data-d="box" data-i="${i}" value="${x.box || ''}" placeholder="0"></label><label class="f"><small>${unitName(type)}</small><input type="number" inputmode="numeric" min="0" class="mono" ${at} data-d="bare" data-i="${i}" value="${x.bare || ''}" placeholder="0"></label><label class="f"><small>原因</small>${reasonSel(x.reason, at + ` data-d="reason" data-i="${i}"`)}</label></div>`}</div>`;
   });
   h += `<button type="button" class="btn" data-add-row ${at}>新增日期</button>`;
-  if (detMissing(type, d)) h += '<div class="miss">每個日期都要填日期和數量</div>';
+  if (detBad(itemId, d)) h += `<div class="miss">${only ? '每一筆都要填日期' : '每個日期都要填日期和數量'}</div>`;
   el.innerHTML = h + '</div>';
 }
 let detBusy = false, recomposeTimer;
@@ -1088,11 +1107,12 @@ function detChanged(box, b, item, rec, relayout) {
     const sr = day.visits[b].items[shot.itemId]; if (sr) sr.saved = sr.sent = false;
     clearTimeout(recomposeTimer); recomposeTimer = setTimeout(() => { compose(); render(); }, 300);
   }
-  if (relayout) return renderDet(box, b, item);
+  // item 是資料存放的項目，view 才是畫面上正在填的項目（滯留日期表的資料存在滯留回報底下）
+  const el = $(box), view = el.querySelector('.det').dataset.view;
+  if (relayout) return renderDet(box, b, view);
   // 不重畫整塊，只更新合計與提示，避免輸入時跳掉
-  const type = itemCfg(item).detail, el = $(box), t = detSum(rec.detail);
-  const sum = el.querySelector('[data-sum]'); if (sum) sum.textContent = rec.detail.rows.some(rowOk) ? qty(type, t.box, t.bare) : '無滯留';
-  if (!!el.querySelector('.miss') !== detMissing(type, rec.detail)) renderDet(box, b, item);
+  const sum = el.querySelector('[data-sum]'); if (sum) sum.textContent = detHead(view, rec.detail);
+  if (!!el.querySelector('.miss') !== detBad(view, rec.detail)) renderDet(box, b, view);
 }
 function onDet(e) {
   const t = e.target, f = t.dataset.d; if (!f || detBusy || !t.isConnected) return;
@@ -1235,7 +1255,7 @@ function drawShot(s) {
   if (cfg.showItem) lines.push(it);
   s.boxes = {main: drawWatermark(ctx, c.width, c.height, lines, wmPos('main'))};
   const det = itemCfg(s.itemId).detail;
-  if (det) { const r = day.visits[s.branchId].items[detKey(s.itemId)] || {}; s.boxes.det = drawWatermark(ctx, c.width, c.height, detText(det, r.detail).split('\n'), wmPos('det')); }
+  if (det) { const r = day.visits[s.branchId].items[detKey(s.itemId)] || {}; s.boxes.det = drawWatermark(ctx, c.width, c.height, detText(s.itemId, r.detail).split('\n'), wmPos('det')); }
   return c;
 }
 function compose() {
@@ -1510,8 +1530,8 @@ $('pcopy').onclick = () => {
   const {b, it} = shotInfo(), r = day.visits[shot.branchId].items[detKey(shot.itemId)] || {};
   const head = cfg.caption.replace(/\{日期\}/g, md(shot.time)).replace(/\{時間\}/g, hm(shot.time)).replace(/\{分店\}/g, b).replace(/\{項目\}/g, it);
   const det = itemCfg(shot.itemId).detail;
-  if (det && detMissing(det, r.detail)) return toast('請先填完滯留資料');
-  copy(det ? head + '\n' + detText(det, r.detail) : head);
+  if (det && detBad(shot.itemId, r.detail)) return toast('請先填完滯留資料');
+  copy(det ? head + '\n' + detText(shot.itemId, r.detail) : head);
 };
 $('pretake').onclick = () => { $('dPreview').close(); openShoot(shot.itemId); };
 $('pclose').onclick = closePreview;
