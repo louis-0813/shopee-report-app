@@ -31,7 +31,7 @@
 - 有新的規則或決定，順便更新這份 CLAUDE.md
 
 ## 資料（全部存在手機本機）
-- `localStorage['report.cfg']`：設定。`ver`（目前 8）、`name`、`wage`（時薪，預設 216，設定頁可改）、`branches`、`items`（拍照回報項目）、`flow`（作業流程）、`caption`、`showItem`、`wmPos`（`{main:[fx,fy], det:[fx,fy]}`，0～1 為框在可移動範圍內的位置，沒有就用預設左下／左上）
+- `localStorage['report.cfg']`：設定。`ver`（目前 9）、`name`、`wage`（時薪，預設 216，設定頁可改）、`branches`、`items`（拍照回報項目）、`flow`（作業流程）、`caption`、`showItem`、`wmPos`（`{main:[fx,fy], det:[fx,fy]}`，0～1 為框在可移動範圍內的位置，沒有就用預設左下／左上）
   - item：`{id, name, stamp?, detail?: 'box'|'each', detFrom?, link?}`。`detFrom` 表示滯留資料借用另一個項目（滯留日期表 `detFrom:'stay'`）；`stamp` 浮水印加時間；`detail` 有滯留欄位（box 第二欄叫裸箱，each 叫包裹）；`link` 對應流程步驟，該步驟跳過時照片也算完成；照片「存相簿」或「傳 LINE」任一步完成，就自動勾選該步驟
   - flow：`{id, name, start?, deadline?, must?, optional?, notes}`
 - `localStorage['report.day']`：當日紀錄。`visits[分店id] = {items, tasks, locked, intake}`
@@ -82,8 +82,10 @@
 ## 晚班作業流程（預設）
 1. 打包隔日到貨(NDD)、無包裝隔日到貨包裹(FBS)，20:00 前，務必完成
 2. 上架黑箱(蝦皮特選SCS、無包裝隔日到貨FBS)，21:00 前，務必完成（v3.2.7 由 20:30 改，ver 7 只在使用者沒改過時更新）
-3. 打包蝦皮特選(SCS)、店到家(HD)，21:00 前，可跳過
-4. 上架隔日到貨包裹(NDD)，21:30 前，務必完成
+3. 上架隔日到貨包裹(NDD)，21:30 前，務必完成
+4. 打包蝦皮特選(SCS)、店到家(HD)，21:00 前，可跳過
+
+（v3.2.12 把上架隔日到貨移到上架黑箱後面：黑箱＝蝦皮特選(SCS)＋無包裝隔日到貨(FBS)，同一個打勾；橘箱＝隔日到貨(NDD)，緊接著上架。打包隔日到貨仍最優先。ver 9 只在使用者還是預設順序時移動）
 5. 上架店到家包裹(HD)，21:00–23:00，可跳過
 6. 打包標準配送包裹
 7. 寄件櫃清空，可跳過

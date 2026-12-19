@@ -434,11 +434,12 @@ const workDay = () => ymd(new Date(nowTP().getTime() - 5 * 3600e3));
 const F7_OLD = '裸箱優先上架\n後場滯留先進先出，舊的優先\n優先使用智能上架\n無合適或無材積包裹切換手動，請停留 11 分鐘';
 const F7_NOTES = F7_OLD + '\n和最後上架時間間隔 15 分鐘再上架，避免上架秒數爆掉';
 const F10_NOTES = '早晚班只做一次\n做完立刻拍照\n重新分配完有到貨或滯留，看最後上架時間，間隔 15 分鐘再上架';
+// 黑箱＝蝦皮特選(SCS)＋無包裝隔日到貨(FBS)，同一步；橘箱＝隔日到貨(NDD)，緊接在黑箱後面上架
 const FLOW = () => [
   {id:'f1', name:'打包隔日到貨(NDD)、無包裝隔日到貨包裹(FBS)', deadline:'20:00', must:true, notes:'20:00 前完成當天隔日到貨寄件包裹打包\n19:00 後確認無遺漏，拍打包完成照片回傳群組'},
   {id:'f2', name:'上架黑箱(蝦皮特選SCS、無包裝隔日到貨FBS)', deadline:'21:00', must:true, notes:'上架完成請拍照回傳群組'},
-  {id:'f3', name:'打包蝦皮特選(SCS)、店到家(HD)', deadline:'21:00', optional:true, notes:'沒有蝦皮特選(SCS)、店到家(HD)的門市請跳過\n完成請拍照回傳群組'},
   {id:'f4', name:'上架隔日到貨包裹(NDD)', deadline:'21:30', must:true, notes:'大型包裹當下沒有合適櫃位，下班前再確認一次，滯留請交接給下個班次\n上架完成拍照回傳群組'},
+  {id:'f3', name:'打包蝦皮特選(SCS)、店到家(HD)', deadline:'21:00', optional:true, notes:'沒有蝦皮特選(SCS)、店到家(HD)的門市請跳過\n完成請拍照回傳群組'},
   {id:'f5', name:'上架店到家包裹(HD)', start:'21:00', deadline:'23:00', optional:true, notes:'沒有店到家(HD)的門市請跳過\n門市內每一顆都要過刷，含店到家(HD)櫃內沒有配送完成的'},
   {id:'f6', name:'打包標準配送包裹', notes:'清空寄件櫃\n如果還有隔日到貨包裹(NDD)，也要打包'},
   {id:'f9', name:'寄件櫃清空', optional:true, notes:''},
@@ -465,7 +466,7 @@ const ITEMS = () => [
 ];
 const REASONS = ['無合適櫃位', '錯店'];
 const DEFAULTS = () => ({
-  ver: 8, wage: 216, name: '', branches: [], caption: '{日期} {分店} {項目}', showItem: false,
+  ver: 9, wage: 216, name: '', branches: [], caption: '{日期} {分店} {項目}', showItem: false,
   items: ITEMS(),
   flow: FLOW()
 });
@@ -484,7 +485,7 @@ function save() {
   catch { toast('無法儲存，請確認未使用私密瀏覽'); }
 }
 // 舊版設定升級：保留姓名、分店與文字格式，清單換成晚班作業流程版
-const savedVer = (() => { try { const r = JSON.parse(localStorage.getItem('report.cfg')); return r ? r.ver || 1 : 8; } catch { return 8; } })();
+const savedVer = (() => { try { const r = JSON.parse(localStorage.getItem('report.cfg')); return r ? r.ver || 1 : 9; } catch { return 9; } })();
 if (savedVer < 3) {
   const d = DEFAULTS(); cfg.items = d.items; cfg.flow = d.flow; cfg.ver = 3; delete cfg.tasks;
   for (const v of Object.values(day.visits || {})) v.tasks = {};
@@ -549,6 +550,12 @@ if (savedVer < 8) {
     cfg.items.splice(o < 0 ? cfg.items.length : o, 0, pda);
   }
   cfg.ver = 8; save();
+}
+// v9：上架隔日到貨(f4)移到上架黑箱(f2)的下一步；只在還是預設順序 f2、f3、f4 時移
+if (savedVer < 9) {
+  const ids = cfg.flow.map(f => f.id), k = ids.indexOf('f2');
+  if (k >= 0 && ids[k + 1] === 'f3' && ids[k + 2] === 'f4') { const [f4] = cfg.flow.splice(k + 2, 1); cfg.flow.splice(k + 1, 0, f4); }
+  cfg.ver = 9; save();
 }
 
 /* ---------- 進離店單照片暫存（IndexedDB） ---------- */
