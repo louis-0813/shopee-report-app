@@ -33,7 +33,7 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(12px + 
 .icon-btn:active{background:var(--s2)}
 .chips{display:flex;gap:8px;overflow-x:auto;margin-top:12px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
-.chips button{flex:none;height:36px;padding:0 14px;border-radius:10px;background:var(--s1);border:1px solid var(--line);font-size:14px;display:flex;align-items:center;gap:6px;color:var(--sub);transition:background-color .15s var(--ease),color .15s var(--ease)}
+.chips button{flex:none;height:44px;padding:0 14px;border-radius:10px;background:var(--s1);border:1px solid var(--line);font-size:14px;display:flex;align-items:center;gap:6px;color:var(--sub);transition:background-color .15s var(--ease),color .15s var(--ease)}
 .chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:500}
 .chips .ic{width:14px;height:14px;stroke-width:2}
 main{max-width:600px;margin:auto;padding:4px 16px 0}
@@ -106,7 +106,9 @@ h2 .mono{color:var(--mute)}
 .step.done .nm{color:var(--mute)}
 .step .side{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
 .step .tm{font-size:13px;line-height:24px;color:var(--sub)}
-.step .skip{font-size:13px;color:var(--sub);border:1px solid var(--line);border-radius:8px;height:28px;padding:0 10px}
+.step .skip{position:relative;font-size:13px;color:var(--sub);border:1px solid var(--line);border-radius:8px;height:28px;padding:0 10px}
+/* 外框維持 28px，點擊範圍往外擴到 44px 高 */
+.step .skip::after{content:"";position:absolute;inset:-9px -7px}
 input[type=checkbox]{appearance:none;-webkit-appearance:none;width:22px;height:22px;flex:none;margin:0;border:1.5px solid var(--mute);border-radius:6px;display:grid;place-items:center;background:transparent;transition:background-color .15s var(--ease)}
 input[type=checkbox]:checked{background:var(--acc);border-color:var(--acc)}
 input[type=checkbox]:checked::after{content:"";width:10px;height:5px;border:2px solid var(--on-acc);border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
@@ -154,8 +156,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .sh{display:flex;align-items:center;justify-content:space-between;margin:-4px 0 12px}
 .sh h3{margin:0;font-size:18px;font-weight:600}
 #pimg{width:100%;height:42dvh;object-fit:contain;background:#000;border-radius:10px;display:block}
-.wmbar{display:flex;align-items:center;gap:12px;margin-top:-4px}
-.wmbar .btn{height:36px;font-size:14px}
+.wmbar{margin-top:-4px}
 #mImg{width:100%;max-height:40dvh;object-fit:contain;background:var(--s2);border-radius:10px;display:block}
 .det{display:flex;flex-direction:column;gap:12px;padding:12px;border-radius:14px;background:var(--s1);border:1px solid var(--line)}
 .det .ttl{font-size:13px;font-weight:500;color:var(--sub)}
@@ -193,7 +194,27 @@ button.hist:active{background:var(--s2)}
 .src img{width:36px;height:48px;object-fit:cover;border-radius:4px;background:var(--s2)}
 #toast{position:fixed;left:50%;top:42%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:99;pointer-events:none;font-size:14px}
 [hidden]{display:none!important}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* ---------- 動態：完成彈跳、圖示漸變、遮罩展開、視窗滑入 ---------- */
+@keyframes pop{0%{transform:scale(1)}30%{transform:scale(.95)}65%{transform:scale(1.05)}100%{transform:scale(1)}}
+@keyframes ring{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--acc) 45%,transparent)}100%{box-shadow:0 0 0 10px color-mix(in srgb,var(--acc) 0%,transparent)}}
+@keyframes icIn{from{transform:scale(.8);filter:blur(4px);opacity:0}to{transform:none;filter:none;opacity:1}}
+@keyframes reveal{from{clip-path:inset(0 0 100% 0);transform:translateY(-6px)}to{clip-path:inset(0 0 0 0);transform:none}}
+@keyframes sheetIn{from{transform:translateY(100%)}to{transform:none}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.pop{animation:pop .4s var(--ease),ring .6s ease-out}
+.st.pop{border-radius:999px}
+.pop .ic,input.pop::after{animation:icIn .2s ease-out}
+.rv{animation:reveal .28s var(--ease) both}
+dialog[open]{animation:sheetIn .22s var(--ease)}
+dialog[open]::backdrop{animation:fadeIn .22s ease-out;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+/* 選完照片、合成完成前的骨架 */
+.skel{width:100%;height:42dvh;border-radius:10px;background:linear-gradient(100deg,var(--s2) 30%,var(--s1) 50%,var(--s2) 70%) 0 0/300% 100%;animation:shimmer 1.2s linear infinite}
+@keyframes shimmer{from{background-position:100% 0}to{background-position:0 0}}
+/* 拍照清單原地展開 */
+.item.open{background:var(--s2)}
+.xp{display:flex;flex-direction:column;gap:12px;padding:12px 16px 16px;background:var(--s2);border-bottom:1px solid var(--line)}
+.xp:last-child{border-bottom:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after,::backdrop{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
@@ -303,8 +324,9 @@ button.hist:active{background:var(--s2)}
   <div class="sh"><h3 id="ptitle"></h3><button class="icon-btn" id="pclose" aria-label="完成"><svg class="ic"><use href="#i-x"/></svg></button></div>
   <div class="stack">
     <div id="pwarn"></div>
+    <div class="skel" id="pskel" hidden></div>
     <canvas id="pimg" aria-label="浮水印預覽"></canvas>
-    <div class="wmbar"><span class="sub grow">按住浮水印框可以拖動位置</span><button class="btn quiet" id="pwmReset">位置還原</button></div>
+    <div class="wmbar sub">按住浮水印框可以拖動位置</div>
     <div id="prevDet"></div>
     <label class="f"><small id="ptimeLbl">浮水印時間（台灣時間，可修改）</small><input type="datetime-local" id="ptime" class="mono"></label>
     <button class="btn" id="pconfirm" hidden>時間正確，使用這個時間</button>
@@ -314,8 +336,12 @@ button.hist:active{background:var(--s2)}
     </div>
     <div class="sub">兩個按鈕都會開啟分享選單。第 1 步選「儲存影像」，第 2 步選「LINE」</div>
     <div class="two">
-      <button class="btn" id="pcopy"><svg class="ic"><use href="#i-copy"/></svg>複製文字</button>
       <button class="btn" id="pretake"><svg class="ic"><use href="#i-camera"/></svg>重拍</button>
+      <button class="btn" id="pmore" aria-expanded="false">更多</button>
+    </div>
+    <div class="two" id="pmorePanel" hidden>
+      <button class="btn" id="pcopy"><svg class="ic"><use href="#i-copy"/></svg>複製文字</button>
+      <button class="btn" id="pwmReset">位置還原</button>
     </div>
   </div>
 </dialog>
@@ -523,7 +549,9 @@ const EN = {
   '和最後上架時間間隔 15 分鐘再上架，避免上架秒數爆掉': 'Wait 15 minutes after the last shelving time before shelving again, so the shelving time does not run over',
   '早晚班只做一次': 'Once per day shift and once per night shift', '做完立刻拍照': 'Take a photo right after',
   '重新分配完有到貨或滯留，看最後上架時間，間隔 15 分鐘再上架': 'If parcels arrive or are held after reallocation, wait 15 minutes after the last shelving time before shelving',
-  '離店前確認門市地板沒有大型垃圾或紙屑': 'Before leaving, check the floor has no large trash or paper scraps'
+  '離店前確認門市地板沒有大型垃圾或紙屑': 'Before leaving, check the floor has no large trash or paper scraps',
+  // v3.2.14
+  '更多': 'More', '收起': 'Less', '處理中': 'Processing'
 };
 function tr(s, ...a) {
   let r = (tr.lang === 'en' && EN[s]) || s;
@@ -863,10 +891,14 @@ function render() {
     $('flowProg').textContent = `${cfg.flow.filter(f => v.tasks[f.id]).length} / ${cfg.flow.length}`;
     // 第一個還沒完成的步驟說明全部展開；其他未完成的併成一行，太長用「…」截斷
     const cur = cfg.flow.findIndex(f => !v.tasks[f.id]);
+    // 換到下一步時，新展開的說明用遮罩由上往下出現（第一次畫面或換分店不播）
+    const curKey = b.id + '|' + cur, rvCur = render.cur && render.cur.split('|')[0] === b.id && render.cur !== curKey;
+    render.cur = curKey;
     $('tasks').innerHTML = cfg.flow.map((f, k) => {
       const st = v.tasks[f.id], skip = st === 'skip';
       const lines = (f.notes || '').split('\n').filter(x => x.trim()).map(x => esc(tr(x))), must = f.must ? `<span class="must">${tr('務必完成')}</span>` : '';
-      const notes = st ? '' : k === cur ? lines.map(x => `<span class="note">${x}</span>`).join('') + (f.must ? `<span class="note must">${tr('務必完成')}</span>` : '')
+      const rv = rvCur ? ' rv' : '';
+      const notes = st ? '' : k === cur ? lines.map(x => `<span class="note${rv}">${x}</span>`).join('') + (f.must ? `<span class="note must${rv}">${tr('務必完成')}</span>` : '')
         : lines.length || must ? `<span class="note one">${[...lines, must].filter(Boolean).join('・')}</span>` : '';
       return `<label class="step ${st ? 'done' : ''} ${k === cur ? 'cur' : ''}"><input type="checkbox" data-task="${f.id}" ${st === true ? 'checked' : ''} ${skip ? 'disabled' : ''}><span class="grow"><span class="nm"><span class="idx mono">${pad(k + 1)}</span><span>${esc(tr(f.name))}</span></span>${notes}</span><span class="side"><span class="tm mono">${skip ? tr('已跳過') : timeLabel(f)}</span>${(f.optional || skip || (f.id === 'f1' && v.nddApplied)) && st !== true ? `<button type="button" class="skip" data-skip="${f.id}">${tr(skip ? '復原' : '跳過')}</button>` : ''}</span></label>`;
     }).join('');
@@ -876,12 +908,34 @@ function render() {
     $('items').innerHTML = cfg.items.map((it, k) => {
       const r = v.items[it.id], done = itemDone(it, v);
       const [cls, label] = linkSkipped(it, v) ? ['', tr('已跳過')] : done ? ['', ic('check') + tr('完成')] : !r || r.taken === false ? ['', tr('未拍')] : r.sent ? ['part', tr('待存相簿')] : r.saved ? ['part', tr('待傳 LINE')] : ['part', tr('已拍')];
-      return `<button class="item ${done ? 'done' : ''}" data-item="${it.id}"><span class="idx mono">${pad(k + 1)}</span><span class="grow"><span class="nm">${esc(tr(it.name))}</span></span><span class="st ${cls}">${label}</span></button>`;
+      const open = xp === b.id + '|' + it.id;
+      const row = `<button class="item ${done ? 'done' : ''} ${open ? 'open' : ''}" data-item="${it.id}" aria-expanded="${open}"><span class="idx mono">${pad(k + 1)}</span><span class="grow"><span class="nm">${esc(tr(it.name))}</span></span><span class="st ${cls}">${label}</span></button>`;
+      if (!open) return row;
+      // 原地展開：直接在這一列下面選相機或相簿，滯留欄位與 PDA 提醒也放在這裡
+      const m = it.id === 'pda' ? pdaMissing() : [];
+      return row + `<div class="xp${xpAnim ? ' rv' : ''}" id="xpPanel">${m.length ? `<div class="alert bad" style="margin:0">${esc(tr('拍完 PDA 充電照後不能再操作 PDA。本店還有 {0} 項沒拍：', m.length) + m.map(i => tr(i.name)).join(tr('、')))}</div>` : ''}<div id="xpDet"></div><div class="two"><button class="btn pri" data-go="camera" data-for="${it.id}">${ic('camera')}${tr('開啟相機')}</button><button class="btn" data-go="album" data-for="${it.id}">${tr('從相簿選取')}</button></div></div>`;
     }).join('');
+    xpAnim = false;
+    const xpId = xp.startsWith(b.id + '|') ? xp.slice(b.id.length + 1) : '';
+    if ($('xpDet') && xpId) renderDet('xpDet', b.id, xpId);
   }
   $('clockIn').checked = day.clockIn; $('clockOut').checked = day.clockOut;
   for (const [id, k] of [['attStart','start'],['attEnd','end'],['attRest','rest']]) if (document.activeElement !== $(id)) $(id).value = day[k];
   renderAtt(); tick(); refreshCount(); renderIntake(); renderSched(); renderOverview();
+  flushPop();
+}
+/* ---------- 完成彈跳：視窗開著時先排隊，關掉後才在清單上播 ---------- */
+let popQ = [], xp = '', xpAnim = false, shootFor = '';
+function pulse(el) {
+  if (!el) return;
+  el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+  const end = e => { if (e.target === el && e.animationName === 'pop') { el.classList.remove('pop'); el.removeEventListener('animationend', end); } };
+  el.addEventListener('animationend', end);
+}
+function flushPop() {
+  if (!popQ.length || document.querySelector('dialog[open]')) return;
+  const q = popQ; popQ = [];
+  q.forEach(sel => pulse(document.querySelector(sel)));
 }
 async function refreshCount() {
   const all = await dbAll();
@@ -1314,16 +1368,26 @@ function loadImage(file) {
 async function handleFile(input, fromAlbum) {
   const file = input.files[0]; input.value = '';
   if (!file) return;
-  const itemId = $('shootItem').value, branchId = day.current, picked = nowTP();
+  const itemId = $('dShoot').open ? $('shootItem').value : shootFor, branchId = day.current, picked = nowTP();
+  if (!itemId || !branchId) return;
+  // 先開預覽視窗放骨架，讀照片（HEIC 解碼可能要半秒以上）時畫面不會沒反應
+  xp = ''; shot = null; seq++;
+  $('dShoot').close();
+  $('ptitle').textContent = tr(itemCfg(itemId).name);
+  $('pskel').hidden = false; $('pimg').hidden = true;
+  $('pwarn').innerHTML = ''; $('prevDet').innerHTML = ''; $('pconfirm').hidden = true;
+  $('pmorePanel').hidden = true; $('pmore').setAttribute('aria-expanded', 'false'); $('pmore').textContent = tr('更多');
+  $('psave').disabled = $('pline').disabled = true;
+  $('psave').textContent = $('pline').textContent = tr('處理中');
+  if (!$('dPreview').open) $('dPreview').showModal();
   try {
     const [img, exif] = await Promise.all([loadImage(file), fromAlbum ? exifTime(file) : null]);
     shot = {itemId, branchId, img, time: exif || picked, needConfirm: fromAlbum && !exif, file: null};
-  } catch { return toast('讀不到這張照片，請換一張'); }
+  } catch { $('dPreview').close(); render(); return toast('讀不到這張照片，請換一張'); }
+  $('pskel').hidden = true; $('pimg').hidden = false;
   const prev = day.visits[branchId].items[itemId] || {};
   day.visits[branchId].items[itemId] = {saved: false, sent: false, taken: true, detail: prev.detail};
   recordAttendance(); save(); render();
-  $('dShoot').close();
-  $('ptitle').textContent = tr(cfg.items.find(i => i.id === itemId).name);
   $('ptime').value = localValue(shot.time);
   $('ptimeLbl').textContent = tr(itemCfg(itemId).stamp ? '浮水印時間（台灣時間，可修改）' : '浮水印日期（台灣時間，可修改）');
   renderDet('prevDet', branchId, itemId);
@@ -1454,8 +1518,11 @@ function updatePreview() {
   $('psave').disabled = $('pline').disabled = !ready;
   $('pconfirm').hidden = !shot.needConfirm;
   const r = day.visits[shot.branchId].items[shot.itemId] || {};
-  $('psave').textContent = tr(r.saved ? '已存相簿' : '1 存到相簿');
-  $('pline').textContent = tr(r.sent ? '已傳 LINE' : '2 傳到 LINE');
+  $('psave').innerHTML = r.saved ? ic('check') + tr('已存相簿') : tr('1 存到相簿');
+  $('pline').innerHTML = r.sent ? ic('check') + tr('已傳 LINE') : tr('2 傳到 LINE');
+  // 合成 JPEG 超過 150ms 才把按鈕字換成「處理中」，拖曳浮水印時不會一直閃
+  clearTimeout(updatePreview.timer);
+  if (!shot.file) updatePreview.timer = setTimeout(() => { if (shot && !shot.file) $('psave').textContent = $('pline').textContent = tr('處理中'); }, 150);
   const stale = !shot.needConfirm && notToday(shot);
   $('pwarn').innerHTML = (shot.needConfirm ? `<div class="alert bad" style="margin:0 0 12px">${tr('這張照片沒有拍攝時間，目前填的是現在時間，請確認或修改')}</div>` : '')
     + (stale ? `<div class="alert bad" style="margin:0 0 12px">${tr('這張照片是 {0} 拍的，不是今天，請確認有沒有選錯', md(shot.time))}</div>` : '') +`<div class="bigbranch">${esc(shotInfo().b)}</div>`;
@@ -1476,13 +1543,16 @@ async function share(flag) {
   if (!ok || (ok === 'dl' && flag === 'sent')) return;
   const r = day.visits[s.branchId] && day.visits[s.branchId].items[s.itemId];
   if (!r) return;
+  const it = itemCfg(s.itemId), was = itemDone(it, day.visits[s.branchId]), newly = !r[flag];
   r[flag] = true;
   // 有對應流程步驟的照片，存相簿或傳 LINE 任一步做完就順便勾掉那一步
   const link = itemCfg(s.itemId).link, v = day.visits[s.branchId];
-  if (link &&!v.tasks[link] && cfg.flow.some(f => f.id === link)) { v.tasks[link] = true; toast('已一併勾選作業流程'); }
+  if (link &&!v.tasks[link] && cfg.flow.some(f => f.id === link)) { v.tasks[link] = true; toast('已一併勾選作業流程'); if (s.branchId === day.current) popQ.push(`[data-task="${link}"]`); }
+  if (!was && itemDone(it, v) && s.branchId === day.current) popQ.push(`#items .item[data-item="${s.itemId}"] .st`);
   // 離店 TO 單照片第一次存相簿或傳 LINE，開始算本店 10 分鐘回報時間
   if (s.itemId === 'out' && !v.reportStart) v.reportStart = nowTP().getTime();
   save(); render(); updatePreview();
+  if (newly) pulse($(flag === 'saved' ? 'psave' : 'pline'));
 }
 function closePreview() {
   $('dPreview').close();
@@ -1577,7 +1647,7 @@ $('hdHourBtn').onclick = () => $('btnHist').onclick();
 $('btnHist').onclick = () => { histMonth = periodOf(day.date); renderHist(); $('dHist').showModal(); };
 $('hPrev').onclick = () => shiftMonth(-1);
 $('hNext').onclick = () => shiftMonth(1);
-$('rmDone').onclick = () => { if (remindFlow) { visit().tasks[remindFlow] = true; save(); } $('dRemind').close(); render(); };
+$('rmDone').onclick = () => { if (remindFlow) { visit().tasks[remindFlow] = true; popQ.push(`[data-task="${remindFlow}"]`); save(); } $('dRemind').close(); render(); };
 $('nextDl').onclick = () => $('tasks').scrollIntoView({block: 'start'});
 if ('IntersectionObserver' in window) new IntersectionObserver(es => { const on = es[0].isIntersecting; if (on !== dueOnScreen) { dueOnScreen = on; tick(); } }, {rootMargin: '-160px 0px 0px 0px'}).observe($('due'));
 $('mSrc').onchange = e => {
@@ -1630,8 +1700,18 @@ $('dSettings').addEventListener('close', () => {
 /* ---------- 事件 ---------- */
 $('btnSettings').onclick = () => { renderSettings(); $('dSettings').showModal(); };
 $('chips').onclick = e => { const b = e.target.closest('[data-branch]'); if (b) { day.current = b.dataset.branch; save(); render(); scrollTo(0, 0); } };
-$('items').onclick = e => { const el = e.target.closest('[data-item]'); if (el) openShoot(el.dataset.item); };
-$('tasks').onchange = e => { const v = visit(), id = e.target.dataset.task; if (e.target.checked) v.tasks[id] = true; else delete v.tasks[id]; save(); render(); };
+// 點清單項目在原地展開相機／相簿；再點一次收起。右下拍照鈕仍開視窗選項目
+$('items').onclick = e => {
+  if (e.target.closest('.det')) return onDetClick(e);
+  const go = e.target.closest('[data-go]');
+  if (go) { shootFor = go.dataset.for; $(go.dataset.go).click(); return; }
+  const el = e.target.closest('.item[data-item]'); if (!el) return;
+  const key = day.current + '|' + el.dataset.item;
+  xp = xp === key ? '' : key; xpAnim = !!xp; render();
+  if (xp) $('xpPanel').scrollIntoView({block: 'nearest', behavior: 'smooth'});
+};
+$('items').addEventListener('input', onDet); $('items').addEventListener('change', onDet);
+$('tasks').onchange = e => { const v = visit(), id = e.target.dataset.task; if (e.target.checked) { v.tasks[id] = true; popQ.push(`[data-task="${id}"]`); } else delete v.tasks[id]; save(); render(); };
 $('tasks').onclick = e => {
   const b = e.target.closest('[data-skip]'); if (!b) return;
   e.preventDefault();
@@ -1655,13 +1735,19 @@ $('pconfirm').onclick = () => { shot.needConfirm = false; recordAttendance(); sa
 $('psave').onclick = () => share('saved');
 $('pline').onclick = () => share('sent');
 $('pcopy').onclick = () => {
+  if (!shot) return;
   const {b, it} = shotInfo(), r = day.visits[shot.branchId].items[detKey(shot.itemId)] || {};
   const head = cfg.caption.replace(/\{日期\}/g, md(shot.time)).replace(/\{時間\}/g, hm(shot.time)).replace(/\{分店\}/g, b).replace(/\{項目\}/g, it);
   const det = itemCfg(shot.itemId).detail;
   if (det && detBad(shot.itemId, r.detail)) return toast('請先填完滯留資料');
   copy(det ? head + '\n' + detText(shot.itemId, r.detail) : head);
 };
-$('pretake').onclick = () => { $('dPreview').close(); openShoot(shot.itemId); };
+$('pretake').onclick = () => { const id = shot ? shot.itemId : shootFor; $('dPreview').close(); openShoot(id); };
+$('pmore').onclick = () => {
+  const p = $('pmorePanel'), open = p.hidden;
+  p.hidden = !open; $('pmore').setAttribute('aria-expanded', String(open)); $('pmore').textContent = tr(open ? '收起' : '更多');
+  if (open) { p.classList.remove('rv'); void p.offsetWidth; p.classList.add('rv'); }
+};
 $('pclose').onclick = closePreview;
 $('dPreview').addEventListener('cancel', e => { e.preventDefault(); closePreview(); });
 $('lockVideo').onchange = () => { visit().locked = $('lockVideo').checked; save(); render(); };
@@ -1685,6 +1771,8 @@ $('attRest').oninput = e => { day.rest = e.target.value.trim(); save(); renderAt
 $('attCopy').onclick = () => { if (attReady()) copy(attText()); };
 $('attLine').onclick = () => { if (attReady()) location.href = 'https://line.me/R/share?text=' + encodeURIComponent(attText()); };
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+// 視窗關掉後，把排隊中的完成彈跳播在清單上
+document.querySelectorAll('dialog').forEach(d => d.addEventListener('close', () => setTimeout(flushPop, 30)));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadSched(); if (!document.querySelector('dialog[open]')) render(); } });
 setInterval(() => { if (day.date !== workDay() && !document.querySelector('dialog[open]')) render(); else { tick(); renderAtt(); } }, 20000);
 
