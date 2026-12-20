@@ -349,6 +349,7 @@ button.hist:active{background:var(--s2)}
 <dialog id="dSettings">
   <div class="sh"><h3>設定</h3><button class="icon-btn" data-close aria-label="完成"><svg class="ic"><use href="#i-x"/></svg></button></div>
   <div class="stack">
+    <label class="f"><small>Language 語言</small><select id="sLang"><option value="zh">中文</option><option value="en">English</option></select></label>
     <label class="f"><small>姓名（出勤回報用）</small><input id="sName"></label>
     <label class="f"><small>時薪（元，算薪水用）</small><input id="sWage" type="number" inputmode="numeric" min="0" class="mono"></label>
     <h2 style="margin:12px 0 0">分店</h2><div class="stack" id="sBranches"></div><button class="btn" id="addBranch">新增分店</button>
@@ -420,6 +421,118 @@ const pad = n => String(n).padStart(2, '0');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ic = n => `<svg class="ic"><use href="#i-${n}"/></svg>`;
 
+/* ---------- 介面語言（設定可切換中文／English） ---------- */
+// 只換介面。傳到 LINE 群組的內容（浮水印、回報文字、出勤回報、進貨量、滯留文字、檔名）一律維持中文
+// 翻譯表用中文原文當 key，查不到就顯示中文；使用者自己改過的項目、流程名稱查不到，照原樣顯示
+// 要放在設定升級區塊之前：升級時 save() 失敗會呼叫 toast()，toast() 會用到 EN
+const EN = {
+  // 頁首、主畫面
+  '請選擇分店': 'Choose a store', '出勤紀錄': 'Attendance log', '本月工時': 'Hours this month', '設定': 'Settings',
+  '完成分店': 'Stores done', '今日進貨': 'Intake today', '今日滯留': 'Held today', '本週班表': 'This week',
+  '第一次使用，請按右上角設定，填入姓名並新增分店，例如「鳳山 北昌」': 'First time here: tap Settings at the top right, enter your name and add stores, for example 「鳳山 北昌」',
+  '作業流程': 'Workflow', '拍照回報清單': 'Photo reports', '當日進貨量': 'Daily intake',
+  '司機進貨物流箱': 'Driver totes', '司機進貨裸箱': 'Driver loose boxes', '隔日到貨(NDD)': 'Next-day (NDD)',
+  '物流箱': 'Totes', '裸箱': 'Loose boxes', '包裹': 'Parcels', '蝦皮特選(SCS)': 'Shopee Choice (SCS)', '標準配送': 'Standard',
+  '減 滯留回報': 'Minus held report', '進貨量': 'Intake', '滯留比司機進貨還多，請確認數字': 'Held is more than driver intake. Check the numbers.',
+  '複製進貨量': 'Copy intake', '重置本店紀錄': 'Reset this store', '出勤回報': 'Attendance report', '上班打卡完成': 'Clocked in',
+  '上班時間': 'Start time', '下班時間': 'End time', '休息時間': 'Break', '複製文字': 'Copy text', '傳到 LINE': 'Send to LINE', '查看': 'View',
+  '最後一家所有回報完成後，再打卡 Apollo HR，並錄影鎖門至少 2 秒': 'After all reports at the last store, clock out in Apollo HR and record locking the door for at least 2 seconds',
+  '進離店單合成': 'Combine in/out slips', '合成成一張照片': 'Combine into one photo', '把各分店的上班、離店回報併成一張': 'Merge each store’s arrival and departure photos into one image',
+  // 拍照、預覽
+  '拍照回報': 'Photo report', '關閉': 'Close', '回報項目': 'Report item', '開啟相機': 'Open camera', '從相簿選取': 'Choose from library', '完成': 'Done',
+  '浮水印預覽': 'Watermark preview', '按住浮水印框可以拖動位置': 'Press and drag a watermark box to move it', '位置還原': 'Reset position',
+  '浮水印時間（台灣時間，可修改）': 'Watermark time (Taiwan time, editable)', '浮水印日期（台灣時間，可修改）': 'Watermark date (Taiwan time, editable)',
+  '時間正確，使用這個時間': 'Time is correct, use it', '1 存到相簿': '1 Save to Photos', '2 傳到 LINE': '2 Send to LINE', '已存相簿': 'Saved to Photos', '已傳 LINE': 'Sent to LINE',
+  '兩個按鈕都會開啟分享選單。第 1 步選「儲存影像」，第 2 步選「LINE」': 'Both buttons open the share sheet. Step 1: choose 「儲存影像」 (Save Image). Step 2: choose LINE.',
+  '重拍': 'Retake', '合成預覽': 'Combined preview', '存到相簿': 'Save to Photos',
+  '這張照片沒有拍攝時間，目前填的是現在時間，請確認或修改': 'This photo has no capture time. The current time is filled in; confirm or change it.',
+  '這張照片是 {0} 拍的，不是今天，請確認有沒有選錯': 'This photo was taken on {0}, not today. Check that you picked the right one.',
+  '拍完 PDA 充電照後不能再操作 PDA。本店還有 {0} 項沒拍：': 'After the PDA charging photo you can no longer use the PDA. {0} photos still to take: ',
+  // 離店
+  '離店前確認': 'Before leaving', '已錄影至少 2 秒確認鎖門': 'Recorded locking the door for at least 2 seconds', '前往下一家分店': 'Go to the next store',
+  '最後一家：所有回報完成後，再打卡 Apollo HR': 'Last store: clock out in Apollo HR after all reports are done', '這是最後一家，前往出勤回報': 'This is the last store, go to attendance',
+  '本店還沒完成：': 'Not done at this store: ', '沒有其他未完成的分店': 'No other unfinished stores',
+  // 設定
+  '姓名（出勤回報用）': 'Name (for the attendance report)', '時薪（元，算薪水用）': 'Hourly wage (NT$, for pay)', '分店': 'Stores', '新增分店': 'Add store',
+  '新增步驟': 'Add step', '拍照回報項目': 'Photo report items', '新增項目': 'Add item', '班表': 'Schedule', '上傳下週班表': 'Upload next week’s schedule',
+  '需要先在 iPhone 捷徑 App 建好名為「上傳班表」的捷徑': 'Needs a shortcut named 「上傳班表」 in the iPhone Shortcuts app',
+  '文字與浮水印': 'Text and watermark', '回報文字格式，可用 {日期} {時間} {分店} {項目}': 'Report text format, sent in Chinese. Tokens: {日期} date, {時間} time, {分店} store, {項目} item',
+  '浮水印加上回報項目名稱': 'Add the item name to the watermark', '清除今天全部紀錄': 'Clear all of today’s records',
+  '清除時間': 'Clear time', '上移': 'Move up', '刪除': 'Delete', '名稱': 'Name', '浮水印加上即時時間': 'Add live time to the watermark', '步驟名稱': 'Step name',
+  '開始': 'Start', '截止': 'Deadline', '說明，一行一點': 'Notes, one per line', '務必完成': 'Required', '可跳過': 'Optional', '確定刪除？': 'Delete this?',
+  // 提醒
+  '截止提醒': 'Deadline reminder', '已完成，勾選這一步': 'Done, check this step', '知道了': 'OK', '回報提醒': 'Report reminder', '可以開始了': 'You can start now',
+  '已經超過截止時間': 'Past the deadline', '{0} 起': 'from {0}', '{0} 已過': '{0} passed', '（{0}）': ' ({0})',
+  '本店回報要在 10 分鐘內完成': 'Finish this store’s reports within 10 minutes', '還沒完成：': 'Not done: ', '已超過 10 分鐘': 'Over 10 minutes',
+  '剩 {0} 分鐘': '{0} min left', '剩 {0} 小時 {1} 分': '{0} h {1} min left',
+  // 截止卡片
+  '晚班': 'Night shift', '下一個截止 {0}': 'Next deadline {0}', '已超過截止 {0}': 'Past deadline {0}', '小時 {0} 分': 'h {0} min', '分鐘': 'min',
+  '同時截止：': 'Also due: ', '接著 {0}：': 'Then {0}: ', '本店回報 10 分鐘內完成': 'Finish this store’s reports within 10 min', '本店回報已超過 10 分鐘': 'This store’s reports are past 10 min',
+  '還有 {0} 項沒完成': '{0} items left', '已超過': 'overdue', '{0} 前': 'by {0}', '{0} 後': 'after {0}', '、': ', ', '；': '; ',
+  // 清單狀態
+  '已跳過': 'Skipped', '復原': 'Undo', '跳過': 'Skip', '未拍': 'Not taken', '待存相簿': 'Save pending', '待傳 LINE': 'LINE pending', '已拍': 'Taken', '已收 {0} 張': '{0} photos',
+  // 班表
+  '今天不在班表週期內': 'Today is outside the schedule', '目前班表是 {0}，等排程更新': 'Current schedule: {0}. Waiting for the update.', '今天{0}': 'Today: {0}',
+  '休假': 'Day off', '休': 'Off', '班表 {0}': 'Schedule {0}', '今天 {0}': 'Today {0}', '・本店{0}': ' · This store: {0}', '本週班表 {0}': 'This week {0}', '臨時加班': 'Extra shift',
+  '沒有隔日到貨(NDD)，已自動跳過打包': 'no next-day (NDD), packing skipped', '要做包裹重新分配': 'parcel reallocation needed', '不用包裹重新分配，已自動跳過': 'no parcel reallocation, skipped',
+  '更新於 {0}': 'Updated {0}', '訂閱到 iPhone 行事曆': 'Subscribe in iPhone Calendar',
+  '訂閱一次就好，之後每週班表更新時，行事曆會自動同步': 'Subscribe once. Calendar syncs on its own when the weekly schedule updates.',
+  '會打開 iPhone 的「上傳班表」捷徑，選好照片就存進雲端硬碟的「蝦皮班表」資料夾，週日晚上自動更新': 'Opens the 「上傳班表」 shortcut. The photo you pick is saved to the 「蝦皮班表」 Google Drive folder, and the schedule updates Sunday night.',
+  // 總覽、進貨
+  '還沒開始': 'Not started', '下一家 {0}': 'Next: {0}', '全部離店': 'All stores done', '物流箱 {0}、裸箱 {1}': 'Totes {0}, loose {1}', '物流箱 {0}': 'Totes {0}', '（共 {0}）': ' (total {0})',
+  // 出勤紀錄
+  '上個月': 'Previous month', '下個月': 'Next month', '總工時': 'Total hours', '上班天數': 'Days worked', '薪水（元）': 'Pay (NT$)', '補登一天': 'Add a day',
+  '點任一天可以修改或刪除。工時用上下班時間計算；休息時間填數字（分鐘）會扣掉，填「無」不扣': 'Tap a day to edit or delete it. Hours come from start and end times. A break in minutes is deducted; 「無」 means no break.',
+  '修改出勤': 'Edit attendance', '日期': 'Date', '休息時間（分鐘，沒有休息填「無」）': 'Break (minutes, 「無」 if none)', '儲存': 'Save', '刪除這天': 'Delete this day',
+  '通常 {0} 匯款。以時薪 {1} 元計算，可在設定修改': 'Usually paid on {0}. Based on NT${1} an hour, editable in Settings.',
+  '上班': 'Start', '下班': 'End', '工時': 'Hours', '這個月還沒有紀錄': 'No records this month', '{0} 小時': '{0} h', '修改 {0} 出勤': 'Edit {0}',
+  '請選日期': 'Pick a date', '不能填未來的日期': 'Future dates are not allowed', '{0} 已經有紀錄，要覆蓋嗎？': '{0} already has a record. Replace it?',
+  '確定刪除 {0} 的出勤紀錄？': 'Delete the record for {0}?', '本月：{0} 天，共 {1}，薪水 {2} 元': 'This month: {0} days, {1}, pay NT${2}', '{0} 元': 'NT${0}',
+  // 滯留
+  '滯留': 'Held parcels', '{0} 個日期': '{0} dates', '無滯留': 'None held', '滯留原因': 'Reason', '無合適櫃位': 'No suitable locker', '錯店': 'Wrong store',
+  '物流箱日期': 'Tote date', '原因': 'Reason', '新增日期': 'Add date', '每一筆都要填日期': 'Each entry needs a date', '每個日期都要填日期和數量': 'Each entry needs a date and a quantity',
+  // 合成
+  '左右並排': 'Side by side', '上下堆疊': 'Stacked', '三張橫排': 'Three in a row', '一大兩小': 'One large, two small', '田字 2×2': '2×2 grid', '四張橫排': 'Four in a row',
+  '進店': 'Arrival', '離店': 'Departure', '還沒有照片。拍好「上班回報」和「離店回報」後會自動收進來': 'No photos yet. Arrival and departure report photos show up here on their own.',
+  '最多合成 4 張，超過請分兩次合成': 'Up to 4 photos. Combine the rest separately.', '請至少勾選 2 張': 'Select at least 2',
+  // 提示訊息
+  '無法儲存，請確認未使用私密瀏覽': 'Could not save. Make sure Private Browsing is off.', '複製失敗，請長按文字複製': 'Copy failed. Press and hold the text to copy.', '已複製': 'Copied',
+  '請先到設定填姓名': 'Enter your name in Settings first', '上下班時間請填 4 位數，例如 1830': 'Enter start and end times as 4 digits, for example 1830',
+  '讀不到這張照片，請換一張': 'Could not read this photo. Try another one.', '合成失敗，請重試': 'Could not create the image. Try again.',
+  '浮水印已回到原本的位置': 'Watermark moved back to its default position', '無法開啟分享選單，請用 Safari 開啟': 'Could not open the share sheet. Open this page in Safari.',
+  '此瀏覽器不支援分享，已改為下載': 'This browser cannot share, so the photo was downloaded', '已一併勾選作業流程': 'Workflow step checked too',
+  '請先填完滯留資料': 'Fill in the held parcel details first', '請先選分店': 'Choose a store first', '請先到設定新增分店': 'Add a store in Settings first', '沒有回報項目': 'No report items',
+  '還沒勾選鎖門錄影，確定要換店？': 'The door-lock video is not checked. Switch store anyway?', '確定重置「{0}」今天的紀錄？': 'Reset today’s records for 「{0}」?',
+  '確定清除今天全部紀錄？': 'Clear all of today’s records?',
+  // 預設拍照項目（使用者改過名稱的查不到，照原樣顯示）
+  '上班回報（印 TO 單）': 'Arrival report (print TO slip)', '隔日到貨(NDD)上架完成回報': 'Next-day (NDD) shelving done', '蝦皮特選(SCS)上架完成回報': 'Shopee Choice (SCS) shelving done',
+  '滯留日期表': 'Held parcel dates', '每日到貨表單回報': 'Daily arrival form', 'PDA 上架回報': 'PDA shelving report', '滯留回報': 'Held parcel report',
+  '寄件櫃清空照': 'Drop-off locker emptied', '包裹重新分配照': 'Parcel reallocation photo', 'PDA 充電回報': 'PDA charging report', '離店回報（印 TO 單）': 'Departure report (print TO slip)',
+  // 預設作業流程與說明
+  '打包隔日到貨(NDD)、無包裝隔日到貨包裹(FBS)': 'Pack next-day (NDD) and unpackaged next-day (FBS)', '上架黑箱(蝦皮特選SCS、無包裝隔日到貨FBS)': 'Shelve black totes (Shopee Choice SCS, unpackaged next-day FBS)',
+  '上架隔日到貨包裹(NDD)': 'Shelve next-day parcels (NDD)', '打包蝦皮特選(SCS)、店到家(HD)': 'Pack Shopee Choice (SCS) and home delivery (HD)', '上架店到家包裹(HD)': 'Shelve home delivery parcels (HD)',
+  '打包標準配送包裹': 'Pack standard delivery parcels', '寄件櫃清空': 'Empty the drop-off locker', '上架一般包裹': 'Shelve regular parcels', '包裹重新分配': 'Parcel reallocation', '門市清潔': 'Clean the store',
+  '20:00 前完成當天隔日到貨寄件包裹打包': 'Finish packing today’s next-day outgoing parcels by 20:00', '19:00 後確認無遺漏，拍打包完成照片回傳群組': 'After 19:00, check nothing is missed and send a packing-done photo to the group',
+  '上架完成請拍照回傳群組': 'After shelving, send a photo to the group', '上架完成拍照回傳群組': 'After shelving, send a photo to the group',
+  '大型包裹當下沒有合適櫃位，下班前再確認一次，滯留請交接給下個班次': 'If a large parcel has no suitable locker, check again before leaving and hand held parcels over to the next shift',
+  '沒有蝦皮特選(SCS)、店到家(HD)的門市請跳過': 'Skip if the store has no Shopee Choice (SCS) or home delivery (HD)', '完成請拍照回傳群組': 'When done, send a photo to the group',
+  '沒有店到家(HD)的門市請跳過': 'Skip if the store has no home delivery (HD)', '門市內每一顆都要過刷，含店到家(HD)櫃內沒有配送完成的': 'Scan every parcel in the store, including undelivered home delivery (HD) parcels in lockers',
+  '清空寄件櫃': 'Empty the drop-off locker', '如果還有隔日到貨包裹(NDD)，也要打包': 'Pack any remaining next-day parcels (NDD) too',
+  '裸箱優先上架': 'Shelve loose boxes first', '後場滯留先進先出，舊的優先': 'Back-room held parcels: first in, first out, oldest first', '優先使用智能上架': 'Use smart shelving first',
+  '無合適或無材積包裹切換手動，請停留 11 分鐘': 'For parcels with no fit or no size, switch to manual and wait 11 minutes',
+  '和最後上架時間間隔 15 分鐘再上架，避免上架秒數爆掉': 'Wait 15 minutes after the last shelving time before shelving again, so the shelving time does not run over',
+  '早晚班只做一次': 'Once per day shift and once per night shift', '做完立刻拍照': 'Take a photo right after',
+  '重新分配完有到貨或滯留，看最後上架時間，間隔 15 分鐘再上架': 'If parcels arrive or are held after reallocation, wait 15 minutes after the last shelving time before shelving',
+  '離店前確認門市地板沒有大型垃圾或紙屑': 'Before leaving, check the floor has no large trash or paper scraps'
+};
+function tr(s, ...a) {
+  let r = (tr.lang === 'en' && EN[s]) || s;
+  a.forEach((x, i) => { r = r.split(`{${i}}`).join(x); });
+  return r;
+}
+const wdName = i => (tr.lang === 'en' ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : '日一二三四五六'.split(''))[i];
+const monthLabel = (y, m) => tr.lang === 'en' ? `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]} ${y}` : `${y} 年 ${m} 月`;
+
 /* 時間一律用台灣時間（UTC+8），不依賴手機時區。
    所有時間物件都是「台灣牆上時間」，用 getUTC* 讀取。 */
 const nowTP = () => new Date(Date.now() + 8 * 3600e3);
@@ -447,7 +560,7 @@ const FLOW = () => [
   {id:'f10', name:'包裹重新分配', optional:true, notes:F10_NOTES},
   {id:'f8', name:'門市清潔', notes:'離店前確認門市地板沒有大型垃圾或紙屑'}
 ];
-const timeLabel = f => f.start && f.deadline ? `${f.start}–${f.deadline}` : f.deadline ? f.deadline + ' 前' : f.start ? f.start + ' 後' : '';
+const timeLabel = f => f.start && f.deadline ? `${f.start}–${f.deadline}` : f.deadline ? tr('{0} 前', f.deadline) : f.start ? tr('{0} 後', f.start) : '';
 // detail：滯留資料，依日期逐筆記錄物流箱、裸箱（box）或包裹（each）數量與原因
 // stamp: 浮水印加上即時時間；link: 對應的作業流程步驟（該步驟跳過時，這張照片也免拍）
 // detFrom: 滯留資料借用另一個項目的（滯留日期表和滯留回報共用同一份）
@@ -466,7 +579,7 @@ const ITEMS = () => [
 ];
 const REASONS = ['無合適櫃位', '錯店'];
 const DEFAULTS = () => ({
-  ver: 9, wage: 216, name: '', branches: [], caption: '{日期} {分店} {項目}', showItem: false,
+  ver: 10, lang: 'zh', wage: 216, name: '', branches: [], caption: '{日期} {分店} {項目}', showItem: false,
   items: ITEMS(),
   flow: FLOW()
 });
@@ -478,6 +591,7 @@ function load(key, fallback) {
 let cfg = load('report.cfg', DEFAULTS());
 let day = load('report.day', newDay());
 let att = (() => { try { return JSON.parse(localStorage.getItem('report.att')) || {}; } catch { return {}; } })();
+tr.lang = cfg.lang === 'en' ? 'en' : 'zh';
 function save() {
   if (day.start || day.end) att[day.date] = {start: day.start, end: day.end, rest: day.rest};
   else delete att[day.date];
@@ -485,7 +599,7 @@ function save() {
   catch { toast('無法儲存，請確認未使用私密瀏覽'); }
 }
 // 舊版設定升級：保留姓名、分店與文字格式，清單換成晚班作業流程版
-const savedVer = (() => { try { const r = JSON.parse(localStorage.getItem('report.cfg')); return r ? r.ver || 1 : 9; } catch { return 9; } })();
+const savedVer = (() => { try { const r = JSON.parse(localStorage.getItem('report.cfg')); return r ? r.ver || 1 : 10; } catch { return 10; } })();
 if (savedVer < 3) {
   const d = DEFAULTS(); cfg.items = d.items; cfg.flow = d.flow; cfg.ver = 3; delete cfg.tasks;
   for (const v of Object.values(day.visits || {})) v.tasks = {};
@@ -557,6 +671,11 @@ if (savedVer < 9) {
   if (k >= 0 && ids[k + 1] === 'f3' && ids[k + 2] === 'f4') { const [f4] = cfg.flow.splice(k + 2, 1); cfg.flow.splice(k + 1, 0, f4); }
   cfg.ver = 9; save();
 }
+// v10：介面語言，預設中文；只補這個欄位，其他設定都不動
+if (savedVer < 10) {
+  if (cfg.lang !== 'en') cfg.lang = 'zh';
+  cfg.ver = 10; save();
+}
 
 /* ---------- 進離店單照片暫存（IndexedDB） ---------- */
 const openDB = () => new Promise((ok, fail) => {
@@ -594,7 +713,7 @@ const itemDone = (it, v) => linkSkipped(it, v) || isDone(v.items[it.id]);
 
 // 計時器存在函式本身（函式宣告會提升），設定升級在前面呼叫 toast() 也不會出錯
 function toast(msg) {
-  const t = $('toast'); t.textContent = msg; t.hidden = false;
+  const t = $('toast'); t.textContent = tr(msg); t.hidden = false;
   const open = [...document.querySelectorAll('dialog[open]')].pop();
   (open || document.body).appendChild(t);
   clearTimeout(toast.timer); toast.timer = setTimeout(() => t.hidden = true, 1800);
@@ -611,7 +730,6 @@ async function copy(text) {
 }
 
 /* ---------- 班表（每週由排程任務更新 schedule.json） ---------- */
-const WD = '日一二三四五六';
 let sched = (() => { try { return JSON.parse(localStorage.getItem('report.sched')); } catch { return null; } })();
 // 班表分店一律整理成去掉空白的字串清單，格式不對時不會讓畫面出錯
 const shiftBranches = b => (Array.isArray(b) ? b : typeof b === 'string' ? b.split(/[\/、,，]/) : []).map(x => String(x).replace(/\s/g, '')).filter(Boolean);
@@ -665,27 +783,27 @@ function renderSched() {
   const s = todayShift();
   $('todayShift').hidden = !sched;
   if (!sched) return;
-  if (!s) { $('tsMain').textContent = '今天不在班表週期內'; $('tsSub').textContent = `目前班表是 ${sched.label || ''}，等排程更新`; }
-  else if (s.off) { $('tsMain').textContent = '今天' + (s.label || '休假'); $('tsSub').textContent = '班表 ' + (sched.label || ''); }
+  if (!s) { $('tsMain').textContent = tr('今天不在班表週期內'); $('tsSub').textContent = tr('目前班表是 {0}，等排程更新', sched.label || ''); }
+  else if (s.off) { $('tsMain').textContent = tr('今天{0}', tr(s.label || '休假')); $('tsSub').textContent = tr('班表 {0}', sched.label || ''); }
   else {
     // 本店注意事項併在分店路線後面，例如「文福 → 文化・本店沒有隔日到貨(NDD)、要做包裹重新分配」
     const short = schedShortOf(day.current), notes = [];
-    if (short && noNdd(short)) notes.push('沒有隔日到貨(NDD)，已自動跳過打包');
-    if (short && redistList()) notes.push(redistList().includes(short) ? '要做包裹重新分配' : '不用包裹重新分配，已自動跳過');
-    $('tsMain').textContent = `今天 ${s.start}–${s.end}`;
-    $('tsSub').textContent = s.branches.join(' → ') + (notes.length ? '・本店' + notes.join('；') : '');
+    if (short && noNdd(short)) notes.push(tr('沒有隔日到貨(NDD)，已自動跳過打包'));
+    if (short && redistList()) notes.push(tr(redistList().includes(short) ? '要做包裹重新分配' : '不用包裹重新分配，已自動跳過'));
+    $('tsMain').textContent = tr('今天 {0}', `${s.start}–${s.end}`);
+    $('tsSub').textContent = s.branches.join(' → ') + (notes.length ? tr('・本店{0}', notes.join(tr('；'))) : '');
   }
 }
 function openWeek() {
   if (!sched) return;
-  $('wkTitle').textContent = '本週班表 ' + (sched.label || '');
+  $('wkTitle').textContent = tr('本週班表 {0}', sched.label || '');
   $('wkList').innerHTML = allShifts().map(s => {
     const d = new Date(s.date + 'T00:00:00Z'), today = s.date === day.date;
-    const body = s.off ? esc(s.label || '休') : `${esc(s.branches.join(' → '))}<span class="t mono">${s.start}–${s.end}${s.extra ? '　臨時加班' : ''}</span>`;
-    return `<div class="wk ${s.off ? 'off' : ''} ${today ? 'today' : ''}"><span class="d mono">${d.getUTCMonth() + 1}/${d.getUTCDate()}（${WD[d.getUTCDay()]}）</span><span class="b grow">${body}</span></div>`;
+    const body = s.off ? esc(tr(s.label || '休')) : `${esc(s.branches.join(' → '))}<span class="t mono">${s.start}–${s.end}${s.extra ? '　' + tr('臨時加班') : ''}</span>`;
+    return `<div class="wk ${s.off ? 'off' : ''} ${today ? 'today' : ''}"><span class="d mono">${d.getUTCMonth() + 1}/${d.getUTCDate()}${tr('（{0}）', wdName(d.getUTCDay()))}</span><span class="b grow">${body}</span></div>`;
   }).join('');
   const u = sched.updated ? new Date(sched.updated) : null;
-  $('wkUpdated').textContent = u && !isNaN(u) ? `更新於 ${md(new Date(u.getTime() + 8 * 3600e3))} ${hm(new Date(u.getTime() + 8 * 3600e3))}` : '';
+  $('wkUpdated').textContent = u && !isNaN(u) ? tr('更新於 {0}', `${md(new Date(u.getTime() + 8 * 3600e3))} ${hm(new Date(u.getTime() + 8 * 3600e3))}`) : '';
   $('wkSub').href = 'webcal://' + location.host + location.pathname.replace(/[^/]*$/, '') + 'schedule.ics';
   $('dWeek').showModal();
 }
@@ -718,11 +836,11 @@ function renderOverview() {
   const ids = todayBranchIds(), done = ids.filter(id => (day.visits[id] || {}).locked).length;
   $('ovStore').innerHTML = ids.length ? `${done}<span class="u">/ ${ids.length}</span>` : '—';
   const next = cfg.branches.find(b => b.id === ids.find(id => !(day.visits[id] || {}).locked));
-  $('ovStoreSub').textContent = !ids.length ? '還沒開始' : next ? '下一家 ' + next.name : '全部離店';
+  $('ovStoreSub').textContent = !ids.length ? tr('還沒開始') : next ? tr('下一家 {0}', next.name) : tr('全部離店');
   let ib = 0, ir = 0, sb = 0, sr = 0;
   for (const id of ids) { const v = day.visits[id]; if (!v) continue; const x = intakeOf(v); if (v.intake) { ib += x.box; ir += x.bare; } sb += x.st.box; sr += x.st.bare; }
-  $('ovIn').textContent = ib + ir; $('ovInSub').textContent = `物流箱 ${ib}、裸箱 ${ir}`;
-  $('ovStay').textContent = sb + sr; $('ovStaySub').textContent = `物流箱 ${sb}、裸箱 ${sr}`;
+  $('ovIn').textContent = ib + ir; $('ovInSub').textContent = tr('物流箱 {0}、裸箱 {1}', ib, ir);
+  $('ovStay').textContent = sb + sr; $('ovStaySub').textContent = tr('物流箱 {0}、裸箱 {1}', sb, sr);
 }
 
 /* ---------- 主畫面 ---------- */
@@ -731,7 +849,7 @@ function render() {
   applySched();
   if (!branch()) day.current = '';
   const b = branch();
-  $('branchTitle').textContent = b ? b.name : '請選擇分店';
+  $('branchTitle').textContent = b ? b.name : tr('請選擇分店');
   const ts = todayShift(), order = ts && !ts.off ? ts.branches.map(x => (schedBranch(x) || {}).id) : [];
   const rank = x => { const i = order.indexOf(x.id); return i < 0 ? 100 + cfg.branches.indexOf(x) : i; };
   $('chips').innerHTML = [...cfg.branches].sort((a, c) => rank(a) - rank(c)).map(x => {
@@ -747,18 +865,18 @@ function render() {
     const cur = cfg.flow.findIndex(f => !v.tasks[f.id]);
     $('tasks').innerHTML = cfg.flow.map((f, k) => {
       const st = v.tasks[f.id], skip = st === 'skip';
-      const lines = (f.notes || '').split('\n').filter(x => x.trim()).map(esc), must = f.must ? '<span class="must">務必完成</span>' : '';
-      const notes = st ? '' : k === cur ? lines.map(x => `<span class="note">${x}</span>`).join('') + (f.must ? '<span class="note must">務必完成</span>' : '')
+      const lines = (f.notes || '').split('\n').filter(x => x.trim()).map(x => esc(tr(x))), must = f.must ? `<span class="must">${tr('務必完成')}</span>` : '';
+      const notes = st ? '' : k === cur ? lines.map(x => `<span class="note">${x}</span>`).join('') + (f.must ? `<span class="note must">${tr('務必完成')}</span>` : '')
         : lines.length || must ? `<span class="note one">${[...lines, must].filter(Boolean).join('・')}</span>` : '';
-      return `<label class="step ${st ? 'done' : ''} ${k === cur ? 'cur' : ''}"><input type="checkbox" data-task="${f.id}" ${st === true ? 'checked' : ''} ${skip ? 'disabled' : ''}><span class="grow"><span class="nm"><span class="idx mono">${pad(k + 1)}</span><span>${esc(f.name)}</span></span>${notes}</span><span class="side"><span class="tm mono">${skip ? '已跳過' : timeLabel(f)}</span>${(f.optional || skip || (f.id === 'f1' && v.nddApplied)) && st !== true ? `<button type="button" class="skip" data-skip="${f.id}">${skip ? '復原' : '跳過'}</button>` : ''}</span></label>`;
+      return `<label class="step ${st ? 'done' : ''} ${k === cur ? 'cur' : ''}"><input type="checkbox" data-task="${f.id}" ${st === true ? 'checked' : ''} ${skip ? 'disabled' : ''}><span class="grow"><span class="nm"><span class="idx mono">${pad(k + 1)}</span><span>${esc(tr(f.name))}</span></span>${notes}</span><span class="side"><span class="tm mono">${skip ? tr('已跳過') : timeLabel(f)}</span>${(f.optional || skip || (f.id === 'f1' && v.nddApplied)) && st !== true ? `<button type="button" class="skip" data-skip="${f.id}">${tr(skip ? '復原' : '跳過')}</button>` : ''}</span></label>`;
     }).join('');
     $('progress').textContent = `${n} / ${cfg.items.length}`;
     setSlots('slots', cfg.items.map(i => itemDone(i, v)));
     setSlots('flowSlots', cfg.flow.map(f => !!v.tasks[f.id]));
     $('items').innerHTML = cfg.items.map((it, k) => {
       const r = v.items[it.id], done = itemDone(it, v);
-      const [cls, label] = linkSkipped(it, v) ? ['', '已跳過'] : done ? ['', ic('check') + '完成'] : !r || r.taken === false ? ['','未拍'] : r.sent ? ['part','待存相簿'] : r.saved ? ['part','待傳 LINE'] : ['part','已拍'];
-      return `<button class="item ${done ? 'done' : ''}" data-item="${it.id}"><span class="idx mono">${pad(k + 1)}</span><span class="grow"><span class="nm">${esc(it.name)}</span></span><span class="st ${cls}">${label}</span></button>`;
+      const [cls, label] = linkSkipped(it, v) ? ['', tr('已跳過')] : done ? ['', ic('check') + tr('完成')] : !r || r.taken === false ? ['', tr('未拍')] : r.sent ? ['part', tr('待存相簿')] : r.saved ? ['part', tr('待傳 LINE')] : ['part', tr('已拍')];
+      return `<button class="item ${done ? 'done' : ''}" data-item="${it.id}"><span class="idx mono">${pad(k + 1)}</span><span class="grow"><span class="nm">${esc(tr(it.name))}</span></span><span class="st ${cls}">${label}</span></button>`;
     }).join('');
   }
   $('clockIn').checked = day.clockIn; $('clockOut').checked = day.clockOut;
@@ -768,7 +886,7 @@ function render() {
 async function refreshCount() {
   const all = await dbAll();
   const n = [...all.keys()].filter(k => String(k).startsWith(day.date + '|')).length;
-  $('mCount').textContent = n ? `已收 ${n} 張` : '';
+  $('mCount').textContent = n ? tr('已收 {0} 張', n) : '';
 }
 // 出勤日期永遠取當下的台灣日期
 function attText() {
@@ -817,7 +935,7 @@ const REMIND = [0, 10, 30]; // 截止前 30、10 分鐘，以及截止當下
 const STALE = 60; // 超過截止幾分鐘後不再提醒、不再顯示
 function tick() {
   const now = nowTP(), t = now.getTime();
-  $('clock').textContent = `${md(now)} ${hm(now)}　晚班`;
+  $('clock').textContent = `${md(now)} ${hm(now)}　${tr('晚班')}`;
   const b = branch(); let next = null, pop = null, v = null;
   const groups = {};
   if (b) {
@@ -827,7 +945,7 @@ function tick() {
         const left = Math.ceil((x.end - t) / 60000);
         if (left <= -STALE) continue; // 超過截止 1 小時就不再顯示
         if (!next || x.end < next.end) next = {...x, left};
-        (groups[x.f.deadline] ||= {left, names: []}).names.push(x.f.name);
+        (groups[x.f.deadline] ||= {left, names: []}).names.push(tr(x.f.name));
         const th = REMIND.find(m => left <= m);
         const key = `${day.current}|${x.f.id}|${th}`;
         if (th !== undefined &&!(day.notified || {})[key] && !pop) pop = {x, left, key, kind: 'end'};
@@ -844,15 +962,15 @@ function tick() {
   if (next) {
     const time = next.f.deadline, g = groups[time], left = next.left;
     due.className = 'card due' + (left <= 15 ? ' bad' : '');
-    $('dueHd').textContent = left > 0 ? `下一個截止 ${time}` : `已超過截止 ${time}`;
+    $('dueHd').textContent = left > 0 ? tr('下一個截止 {0}', time) : tr('已超過截止 {0}', time);
     const n = Math.abs(left);
-    if (left > 0 && n >= 60) { $('dueLeft').textContent = Math.floor(n / 60); $('dueUnit').textContent = `小時 ${n % 60} 分`; }
-    else { $('dueLeft').textContent = n; $('dueUnit').textContent = '分鐘'; }
+    if (left > 0 && n >= 60) { $('dueLeft').textContent = Math.floor(n / 60); $('dueUnit').textContent = tr('小時 {0} 分', n % 60); }
+    else { $('dueLeft').textContent = n; $('dueUnit').textContent = tr('分鐘'); }
     $('dueName').textContent = g.names[0];
     const also = [];
-    if (g.names.length > 1) also.push('同時截止：' + g.names.slice(1).join('、'));
+    if (g.names.length > 1) also.push(tr('同時截止：') + g.names.slice(1).join(tr('、')));
     const after = Object.keys(groups).sort().find(k => k > time && groups[k].left <= 60);
-    if (after) also.push(`接著 ${after}：` + groups[after].names.join('、'));
+    if (after) also.push(tr('接著 {0}：', after) + groups[after].names.join(tr('、')));
     $('dueAlso').innerHTML = also.map(x => `<div class="also">${esc(x)}</div>`).join('');
     $('dueTl').innerHTML = dueTimeline(v, t, time); $('dueTl').hidden = false;
   }
@@ -861,10 +979,10 @@ function tick() {
   if (rp) {
     due.hidden = false;
     due.className = 'card due' + (rp.left <= 2 ? ' bad' : '');
-    $('dueHd').textContent = rp.left > 0 ? '本店回報 10 分鐘內完成' : '本店回報已超過 10 分鐘';
-    $('dueLeft').textContent = Math.abs(rp.left); $('dueUnit').textContent = '分鐘';
-    $('dueName').textContent = `還有 ${rp.missing.length} 項沒完成`;
-    $('dueAlso').innerHTML = `<div class="also">${esc(rp.missing.map(i => i.name).join('、'))}</div>`;
+    $('dueHd').textContent = tr(rp.left > 0 ? '本店回報 10 分鐘內完成' : '本店回報已超過 10 分鐘');
+    $('dueLeft').textContent = Math.abs(rp.left); $('dueUnit').textContent = tr('分鐘');
+    $('dueName').textContent = tr('還有 {0} 項沒完成', rp.missing.length);
+    $('dueAlso').innerHTML = `<div class="also">${esc(rp.missing.map(i => tr(i.name)).join(tr('、')))}</div>`;
     $('dueTl').innerHTML = ''; $('dueTl').hidden = true;
     const th = [0, 2].find(m => rp.left <= m), key = `${day.current}|report|${th}`;
     if (th !== undefined && !(day.notified || {})[key] && !pop && !document.hidden && !document.querySelector('dialog[open]')) { showReportRemind(rp, key); return; }
@@ -874,7 +992,7 @@ function tick() {
   nd.hidden = !next || dueOnScreen;
   if (next) {
     nd.className = 'nextdl' + (next.left <= 15 ? ' bad' : '');
-    nd.innerHTML = `<span class="mono">${next.f.deadline}　${next.left > 0 ? fmtLeft(next.left) : '已超過'}</span><span class="grow">${esc(next.f.name)}</span>`;
+    nd.innerHTML = `<span class="mono">${next.f.deadline}　${next.left > 0 ? fmtLeft(next.left) : tr('已超過')}</span><span class="grow">${esc(tr(next.f.name))}</span>`;
   }
   if (pop && !document.hidden && !document.querySelector('dialog[open]')) showRemind(pop);
 }
@@ -886,26 +1004,26 @@ function reportLeft(v, t) {
 function showReportRemind(rp, key) {
   (day.notified ||= {})[key] = true; save();
   remindFlow = null; $('rmDone').hidden = true;
-  $('rmTitle').textContent = '回報提醒';
+  $('rmTitle').textContent = tr('回報提醒');
   $('rmBranch').textContent = branch().name;
-  $('rmLeft').textContent = rp.left > 0 ? `剩 ${rp.left} 分鐘` : '已超過 10 分鐘';
+  $('rmLeft').textContent = rp.left > 0 ? tr('剩 {0} 分鐘', rp.left) : tr('已超過 10 分鐘');
   $('rmLeft').className = 'rm-big mono bad';
-  $('rmName').textContent = '本店回報要在 10 分鐘內完成';
-  $('rmNotes').textContent = '還沒完成：' + rp.missing.map(i => i.name).join('、');
+  $('rmName').textContent = tr('本店回報要在 10 分鐘內完成');
+  $('rmNotes').textContent = tr('還沒完成：') + rp.missing.map(i => tr(i.name)).join(tr('、'));
   $('dRemind').showModal();
   beep();
 }
-const fmtLeft = m => m >= 60 ? `剩 ${Math.floor(m / 60)} 小時 ${m % 60} 分` : `剩 ${m} 分鐘`;
+const fmtLeft = m => m >= 60 ? tr('剩 {0} 小時 {1} 分', Math.floor(m / 60), m % 60) : tr('剩 {0} 分鐘', m);
 let remindFlow = null;
 function showRemind(p) {
   (day.notified ||= {})[p.key] = true; save();
   const f = p.x.f; remindFlow = f.id; $('rmDone').hidden = false;
-  $('rmTitle').textContent = p.kind === 'start' ? '可以開始了' : p.left > 0 ? '截止提醒' : '已經超過截止時間';
+  $('rmTitle').textContent = tr(p.kind === 'start' ? '可以開始了' : p.left > 0 ? '截止提醒' : '已經超過截止時間');
   $('rmBranch').textContent = branch().name;
-  $('rmLeft').textContent = p.kind === 'start' ? `${f.start} 起` : p.left > 0 ? fmtLeft(p.left) : `${f.deadline} 已過`;
+  $('rmLeft').textContent = p.kind === 'start' ? tr('{0} 起', f.start) : p.left > 0 ? fmtLeft(p.left) : tr('{0} 已過', f.deadline);
   $('rmLeft').className = 'rm-big mono' + (p.kind === 'end' && p.left <= 10 ? ' bad' : '');
-  $('rmName').textContent = f.name + (f.deadline ? `（${timeLabel(f)}）` : '');
-  $('rmNotes').textContent = (f.notes || '').split('\n').filter(Boolean).join('、');
+  $('rmName').textContent = tr(f.name) + (f.deadline ? tr('（{0}）', timeLabel(f)) : '');
+  $('rmNotes').textContent = (f.notes || '').split('\n').filter(Boolean).map(x => tr(x)).join(tr('、'));
   $('dRemind').showModal();
   beep();
 }
@@ -932,13 +1050,14 @@ function intake() {
   const st = detSum((v.items.stay || {}).detail);
   return {drv, st, box: drv.box - st.box, bare: drv.bare - st.bare};
 }
-const qtyBB = (box, bare) => `物流箱 ${box}、裸箱 ${bare}`;
+const qtyBB = (box, bare) => `物流箱 ${box}、裸箱 ${bare}`; // 複製到 LINE 的文字用，維持中文
+const uiBB = (box, bare) => tr('物流箱 {0}、裸箱 {1}', box, bare);
 function renderIntake() {
   if (!branch()) return;
   const x = intake();
   for (const [id, k] of [['inBox', 'box'], ['inBare', 'bare']]) if (document.activeElement !== $(id)) $(id).value = x.drv[k] || '';
-  $('inStay').textContent = qtyBB(x.st.box, x.st.bare);
-  $('inRes').textContent = `${qtyBB(x.box, x.bare)}（共 ${x.box + x.bare}）`;
+  $('inStay').textContent = uiBB(x.st.box, x.st.bare);
+  $('inRes').textContent = uiBB(x.box, x.bare) + tr('（共 {0}）', x.box + x.bare);
   $('inWarn').hidden = x.box >= 0 && x.bare >= 0;
   const by = visit().intakeBy || {};
   document.querySelectorAll('[data-ib]').forEach(el => { if (document.activeElement !== el) el.value = (by[el.dataset.ib] || {})[el.dataset.k] || ''; });
@@ -980,16 +1099,16 @@ function monthTotal(p) {
 }
 function renderHist() {
   const [y, m] = histMonth.split('-').map(Number);
-  $('hMonth').textContent = `${y} 年 ${m} 月`;
+  $('hMonth').textContent = monthLabel(y, m);
   const {sum, days, pay} = monthTotal(histMonth);
   $('hTotal').textContent = fmtH(sum); $('hDays').textContent = days; $('hPay').textContent = money(pay);
-  $('hWage').textContent = `通常 ${payDay(histMonth)} 匯款。以時薪 ${cfg.wage || 0} 元計算，可在設定修改`;
+  $('hWage').textContent = tr('通常 {0} 匯款。以時薪 {1} 元計算，可在設定修改', payDay(histMonth), cfg.wage || 0);
   renderChart();
   const rows = Object.keys(att).filter(d => inPeriod(d, histMonth)).sort().reverse();
-  $('hList').innerHTML = rows.length ? '<div class="hist hd"><span>日期</span><span>上班</span><span>下班</span><span class="r">工時</span></div>' + rows.map(d => {
+  $('hList').innerHTML = rows.length ? `<div class="hist hd"><span>${tr('日期')}</span><span>${tr('上班')}</span><span>${tr('下班')}</span><span class="r">${tr('工時')}</span></div>` + rows.map(d => {
     const a = att[d], w = workMin(a);
     return `<button class="hist" data-att="${d}"><span class="mono">${+d.slice(5, 7)}/${+d.slice(8)}</span><span class="mono">${esc(a.start || '—')}</span><span class="mono">${esc(a.end || '—')}</span><span class="mono r">${w === null ? '—' : fmtH(w)}</span></button>`;
-  }).join('') : '<div class="hint">這個月還沒有紀錄</div>';
+  }).join('') : `<div class="hint">${tr('這個月還沒有紀錄')}</div>`;
 }
 // 每天一條，今天用強調色，有上班的灰色，沒上班的淡色
 function renderChart() {
@@ -999,9 +1118,9 @@ function renderChart() {
   const top = Math.max(480, ...vals), topH = Math.ceil(top / 60);
   const scale = topH * 60, el = $('hChart');
   el.classList.remove('in');
-  el.innerHTML = `<div class="plot"><span class="max mono">${topH} 小時</span>${vals.map((w, i) => {
+  el.innerHTML = `<div class="plot"><span class="max mono">${tr('{0} 小時', topH)}</span>${vals.map((w, i) => {
     const d = dates[i];
-    return `<i class="bar ${w ? 'has' : ''} ${d === day.date ? 'now' : ''}" style="--h:${w ? Math.max(4, w / scale * 100) : 2}%;--d:${i * 12}ms" title="${fmtMD(d)} ${w ? fmtH(w) : '休'}"></i>`;
+    return `<i class="bar ${w ? 'has' : ''} ${d === day.date ? 'now' : ''}" style="--h:${w ? Math.max(4, w / scale * 100) : 2}%;--d:${i * 12}ms" title="${fmtMD(d)} ${w ? fmtH(w) : tr('休')}"></i>`;
   }).join('')}</div><div class="ax">${dates.map((d, i) => `<span class="mono">${i % 7 === 0 || (i === dates.length - 1 && i % 7 >= 4) ? fmtMD(d) : ''}</span>`).join('')}</div>`;
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
 }
@@ -1010,7 +1129,7 @@ let aeOrig = '';
 function openAttEdit(d) {
   aeOrig = d || '';
   const a = (d && att[d]) || {};
-  $('aeTitle').textContent = d ? `修改 ${fmtMD(d)} 出勤` : '補登一天';
+  $('aeTitle').textContent = d ? tr('修改 {0} 出勤', fmtMD(d)) : tr('補登一天');
   $('aeDate').max = day.date;
   $('aeDate').value = d || (inPeriod(day.date, histMonth) ? day.date : periodRange(histMonth)[0]);
   $('aeStart').value = a.start || ''; $('aeEnd').value = a.end || ''; $('aeRest').value = a.rest || '無';
@@ -1023,11 +1142,11 @@ $('hAdd').onclick = () => openAttEdit('');
 $('aeSave').onclick = () => {
   const d = $('aeDate').value, s = $('aeStart').value.trim(), en = $('aeEnd').value.trim(), r = $('aeRest').value.trim() || '無';
   const okT = x => /^\d{4}$/.test(x) && +x.slice(0, 2) < 24 && +x.slice(2) < 60;
-  const msg = t => { $('aeMsg').textContent = t; };
+  const msg = t => { $('aeMsg').textContent = tr(t); };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return msg('請選日期');
   if (d > day.date) return msg('不能填未來的日期');
   if (!okT(s) || !okT(en)) return msg('上下班時間請填 4 位數，例如 1830');
-  if (d !== aeOrig && att[d] && !confirm(`${fmtMD(d)} 已經有紀錄，要覆蓋嗎？`)) return;
+  if (d !== aeOrig && att[d] && !confirm(tr('{0} 已經有紀錄，要覆蓋嗎？', fmtMD(d)))) return;
   if (aeOrig && aeOrig !== d) { delete att[aeOrig]; if (aeOrig === day.date) clearToday(); }
   att[d] = {start: s, end: en, rest: r};
   if (d === day.date) { day.start = s; day.end = en; day.rest = r; day.startManual = true; day.endManual = true; }
@@ -1035,12 +1154,12 @@ $('aeSave').onclick = () => {
   save(); render(); renderHist(); $('dAttEdit').close();
 };
 $('aeDel').onclick = () => {
-  if (!aeOrig || !confirm(`確定刪除 ${fmtMD(aeOrig)} 的出勤紀錄？`)) return;
+  if (!aeOrig || !confirm(tr('確定刪除 {0} 的出勤紀錄？', fmtMD(aeOrig)))) return;
   delete att[aeOrig]; if (aeOrig === day.date) clearToday();
   save(); render(); renderHist(); $('dAttEdit').close();
 };
 function shiftMonth(n) { const [y, m] = histMonth.split('-').map(Number), d = new Date(Date.UTC(y, m - 1 + n, 1)); histMonth = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}`; renderHist(); }
-function renderHistSum() { const p = periodOf(day.date), {sum, days, pay} = monthTotal(p); $('histSum').textContent = `本月：${days} 天，共 ${fmtH(sum)}，薪水 ${money(pay)} 元`; $('hdHour').textContent = fmtH(sum); $('hdPay').textContent = `${money(pay)} 元`; if (cfg.branches.length) renderOverview(); }
+function renderHistSum() { const p = periodOf(day.date), {sum, days, pay} = monthTotal(p); $('histSum').textContent = tr('本月：{0} 天，共 {1}，薪水 {2} 元', days, fmtH(sum), money(pay)); $('hdHour').textContent = fmtH(sum); $('hdPay').textContent = tr('{0} 元', money(pay)); if (cfg.branches.length) renderOverview(); }
 
 /* ---------- 滯留資料 ---------- */
 const itemCfg = id => cfg.items.find(i => i.id === id) || {};
@@ -1065,6 +1184,8 @@ const rowFilled = r => r.date || r.box || r.bare;
 const rowOk = r => r.date && (r.box + r.bare) > 0 && r.reason;
 function detSum(d) { return norm(d).rows.filter(rowOk).reduce((a, r) => ({box: a.box + r.box, bare: a.bare + r.bare}), {box: 0, bare: 0}); }
 function detMissing(type, d) { return norm(d).rows.some(r => rowFilled(r) && !rowOk(r)); }
+const qtyUI = (type, box, bare) => [box ? tr('物流箱 {0}', box) : '', bare ? `${tr(unitName(type))} ${bare}` : ''].filter(Boolean).join(tr('、'));
+// 印在照片、複製到 LINE 的滯留文字，維持中文
 const qty = (type, box, bare) => [box ? `物流箱 ${box}` : '', bare ? `${unitName(type)} ${bare}` : ''].filter(Boolean).join('、');
 // 滯留日期表（借用滯留回報資料的項目）只寫日期和原因，不寫數量
 const dateOnly = id => !!itemCfg(id).detFrom;
@@ -1072,8 +1193,8 @@ const dateOk = r => r.date && r.reason;
 const detBad = (id, d) => dateOnly(id) ? norm(d).rows.some(r => rowFilled(r) && !dateOk(r)) : detMissing(itemCfg(id).detail, d);
 function detHead(id, d) {
   const rows = norm(d).rows, t = detSum(d);
-  if (dateOnly(id)) { const n = new Set(rows.filter(dateOk).map(r => r.date)).size; return n ? `${n} 個日期` : '無滯留'; }
-  return rows.some(rowOk) ? qty(itemCfg(id).detail, t.box, t.bare) : '無滯留';
+  if (dateOnly(id)) { const n = new Set(rows.filter(dateOk).map(r => r.date)).size; return n ? tr('{0} 個日期', n) : tr('無滯留'); }
+  return rows.some(rowOk) ? qtyUI(itemCfg(id).detail, t.box, t.bare) : tr('無滯留');
 }
 function detText(id, d) {
   const type = itemCfg(id).detail;
@@ -1085,7 +1206,7 @@ function detText(id, d) {
   if (!rows.length) return '滯留：0';
   return `滯留：${qty(type, t.box, t.bare)}\n` + rows.slice().sort((a, b) => a.date < b.date ? -1 : 1).map(r => `${mdOf(r.date)} ${qty(type, r.box, r.bare)} ${r.reason}`).join('\n');
 }
-const reasonSel = (val, attrs) => `<select ${attrs} aria-label="滯留原因">${REASONS.map(r => `<option ${r === val ? 'selected' : ''}>${r}</option>`).join('')}</select>`;
+const reasonSel = (val, attrs) => `<select ${attrs} aria-label="${tr('滯留原因')}">${REASONS.map(r => `<option value="${esc(r)}" ${r === val ? 'selected' : ''}>${esc(tr(r))}</option>`).join('')}</select>`;
 function renderDet(box, branchId, itemId) {
   detBusy = true; try { renderDetInner(box, branchId, itemId); } finally { detBusy = false; }
 }
@@ -1094,13 +1215,13 @@ function renderDetInner(box, branchId, itemId) {
   if (!type || !branchId) { el.innerHTML = ''; return; }
   const r = day.visits[branchId].items[detKey(itemId)] || {}, d = norm(r.detail);
   const at = `data-b="${branchId}" data-item="${detKey(itemId)}"`, only = dateOnly(itemId);
-  let h = `<div class="det" data-box="${box}" data-view="${itemId}"><div class="row"><span class="ttl grow">滯留</span><span class="sub mono" data-sum>${detHead(itemId, d)}</span></div>`;
+  let h = `<div class="det" data-box="${box}" data-view="${itemId}"><div class="row"><span class="ttl grow">${tr('滯留')}</span><span class="sub mono" data-sum>${detHead(itemId, d)}</span></div>`;
   d.rows.forEach((x, i) => {
-    h += `<div class="drow"><div class="row"><label class="f grow"><small>物流箱日期</small><input type="date" class="mono" ${at} data-d="date" data-i="${i}" value="${x.date}"></label><button type="button" class="btn quiet" data-del-row="${i}" ${at}>刪除</button></div>
-      ${only ? `<label class="f"><small>原因</small>${reasonSel(x.reason, at + ` data-d="reason" data-i="${i}"`)}</label>` : `<div class="three"><label class="f"><small>物流箱</small><input type="number" inputmode="numeric" min="0" class="mono" ${at} data-d="box" data-i="${i}" value="${x.box || ''}" placeholder="0"></label><label class="f"><small>${unitName(type)}</small><input type="number" inputmode="numeric" min="0" class="mono" ${at} data-d="bare" data-i="${i}" value="${x.bare || ''}" placeholder="0"></label><label class="f"><small>原因</small>${reasonSel(x.reason, at + ` data-d="reason" data-i="${i}"`)}</label></div>`}</div>`;
+    h += `<div class="drow"><div class="row"><label class="f grow"><small>${tr('物流箱日期')}</small><input type="date" class="mono" ${at} data-d="date" data-i="${i}" value="${x.date}"></label><button type="button" class="btn quiet" data-del-row="${i}" ${at}>${tr('刪除')}</button></div>
+      ${only ? `<label class="f"><small>${tr('原因')}</small>${reasonSel(x.reason, at + ` data-d="reason" data-i="${i}"`)}</label>` : `<div class="three"><label class="f"><small>${tr('物流箱')}</small><input type="number" inputmode="numeric" min="0" class="mono" ${at} data-d="box" data-i="${i}" value="${x.box || ''}" placeholder="0"></label><label class="f"><small>${tr(unitName(type))}</small><input type="number" inputmode="numeric" min="0" class="mono" ${at} data-d="bare" data-i="${i}" value="${x.bare || ''}" placeholder="0"></label><label class="f"><small>${tr('原因')}</small>${reasonSel(x.reason, at + ` data-d="reason" data-i="${i}"`)}</label></div>`}</div>`;
   });
-  h += `<button type="button" class="btn" data-add-row ${at}>新增日期</button>`;
-  if (detBad(itemId, d)) h += `<div class="miss">${only ? '每一筆都要填日期' : '每個日期都要填日期和數量'}</div>`;
+  h += `<button type="button" class="btn" data-add-row ${at}>${tr('新增日期')}</button>`;
+  if (detBad(itemId, d)) h += `<div class="miss">${tr(only ? '每一筆都要填日期' : '每個日期都要填日期和數量')}</div>`;
   el.innerHTML = h + '</div>';
 }
 let detBusy = false, recomposeTimer;
@@ -1143,7 +1264,7 @@ $('shootItem').onchange = () => { renderDet('shootDet', day.current, $('shootIte
 function pdaMissing() { const v = visit(); return cfg.items.filter(i => i.id !== 'pda' && i.id !== 'out' && !itemDone(i, v) && !(v.items[i.id] && v.items[i.id].taken)); }
 function pdaWarn() {
   const m = $('shootItem').value === 'pda' ? pdaMissing() : [];
-  $('shootWarn').innerHTML = m.length ? `<div class="alert bad" style="margin:0">拍完 PDA 充電照後不能再操作 PDA。本店還有 ${m.length} 項沒拍：${esc(m.map(i => i.name).join('、'))}</div>` : '';
+  $('shootWarn').innerHTML = m.length ? `<div class="alert bad" style="margin:0">${esc(tr('拍完 PDA 充電照後不能再操作 PDA。本店還有 {0} 項沒拍：', m.length) + m.map(i => tr(i.name)).join(tr('、')))}</div>` : '';
 }
 
 /* ---------- 拍照與浮水印 ---------- */
@@ -1152,7 +1273,7 @@ function openShoot(itemId) {
   if (!branch()) { toast(cfg.branches.length ? '請先選分店' : '請先到設定新增分店'); return; }
   const v = visit();
   $('shootBranch').textContent = branch().name;
-  $('shootItem').innerHTML = cfg.items.map(i => `<option value="${i.id}">${itemDone(i, v) ? '✓ ' : ''}${esc(i.name)}</option>`).join('');
+  $('shootItem').innerHTML = cfg.items.map(i => `<option value="${i.id}">${itemDone(i, v) ? '✓ ' : ''}${esc(tr(i.name))}</option>`).join('');
   const next = itemId || (cfg.items.find(i => !itemDone(i, v)) || cfg.items[0] || {}).id;
   if (!next) return toast('沒有回報項目');
   $('shootItem').value = next;
@@ -1202,9 +1323,9 @@ async function handleFile(input, fromAlbum) {
   day.visits[branchId].items[itemId] = {saved: false, sent: false, taken: true, detail: prev.detail};
   recordAttendance(); save(); render();
   $('dShoot').close();
-  $('ptitle').textContent = cfg.items.find(i => i.id === itemId).name;
+  $('ptitle').textContent = tr(cfg.items.find(i => i.id === itemId).name);
   $('ptime').value = localValue(shot.time);
-  $('ptimeLbl').textContent = itemCfg(itemId).stamp ? '浮水印時間（台灣時間，可修改）' : '浮水印日期（台灣時間，可修改）';
+  $('ptimeLbl').textContent = tr(itemCfg(itemId).stamp ? '浮水印時間（台灣時間，可修改）' : '浮水印日期（台灣時間，可修改）');
   renderDet('prevDet', branchId, itemId);
   if (!$('dPreview').open) $('dPreview').showModal();
   compose();
@@ -1333,11 +1454,11 @@ function updatePreview() {
   $('psave').disabled = $('pline').disabled = !ready;
   $('pconfirm').hidden = !shot.needConfirm;
   const r = day.visits[shot.branchId].items[shot.itemId] || {};
-  $('psave').textContent = r.saved ? '已存相簿' : '1 存到相簿';
-  $('pline').textContent = r.sent ? '已傳 LINE' : '2 傳到 LINE';
+  $('psave').textContent = tr(r.saved ? '已存相簿' : '1 存到相簿');
+  $('pline').textContent = tr(r.sent ? '已傳 LINE' : '2 傳到 LINE');
   const stale = !shot.needConfirm && notToday(shot);
-  $('pwarn').innerHTML = (shot.needConfirm ? '<div class="alert bad" style="margin:0 0 12px">這張照片沒有拍攝時間，目前填的是現在時間，請確認或修改</div>' : '')
-    + (stale ? `<div class="alert bad" style="margin:0 0 12px">這張照片是 ${md(shot.time)} 拍的，不是今天，請確認有沒有選錯</div>` : '') +`<div class="bigbranch">${esc(shotInfo().b)}</div>`;
+  $('pwarn').innerHTML = (shot.needConfirm ? `<div class="alert bad" style="margin:0 0 12px">${tr('這張照片沒有拍攝時間，目前填的是現在時間，請確認或修改')}</div>` : '')
+    + (stale ? `<div class="alert bad" style="margin:0 0 12px">${tr('這張照片是 {0} 拍的，不是今天，請確認有沒有選錯', md(shot.time))}</div>` : '') +`<div class="bigbranch">${esc(shotInfo().b)}</div>`;
 }
 async function shareFile(f) {
   if (navigator.canShare && navigator.canShare({files: [f]})) {
@@ -1372,10 +1493,10 @@ function closePreview() {
 function openLeave() {
   const v = visit();
   const missing = [...cfg.flow.filter(f => f.must && !v.tasks[f.id]), ...cfg.items.filter(i => !itemDone(i, v))];
-  $('leaveMissing').innerHTML = missing.length ? `<div class="alert bad" style="margin:0">本店還沒完成：${esc(missing.map(i => i.name).join('、'))}</div>` : '';
+  $('leaveMissing').innerHTML = missing.length ? `<div class="alert bad" style="margin:0">${esc(tr('本店還沒完成：') + missing.map(i => tr(i.name)).join(tr('、')))}</div>` : '';
   $('lockVideo').checked = v.locked;
   $('nextBranches').innerHTML = [...cfg.branches].sort((a, c) => { const o = (todayShift() && !todayShift().off) ? todayShift().branches.map(x => (schedBranch(x) || {}).id) : [], r = x => { const i = o.indexOf(x.id); return i < 0 ? 100 + cfg.branches.indexOf(x) : i; }; return r(a) - r(c); }).filter(b => b.id !== day.current && !(day.visits[b.id] || {}).locked)
-    .map(b => `<button class="btn pri" data-next="${b.id}">${esc(b.name)}</button>`).join('') || '<div class="sub">沒有其他未完成的分店</div>';
+    .map(b => `<button class="btn pri" data-next="${b.id}">${esc(b.name)}</button>`).join('') || `<div class="sub">${tr('沒有其他未完成的分店')}</div>`;
   $('dLeave').showModal();
 }
 
@@ -1421,15 +1542,15 @@ async function openMerge() {
 function mergeRender() {
   $('mSrc').innerHTML = M.items.length ? M.items.map(it => {
     const on = M.sel.includes(it.key);
-    return `<label class="src"><input type="checkbox" data-key="${esc(it.key)}" ${on ? 'checked' : ''} ${!on && M.sel.length >= 4 ? 'disabled' : ''}><img src="${it.url}" alt=""><span class="grow">${esc(it.b.name)}<br><small class="sub">${it.label}　<span class="mono">${hm(it.time)}</span></small></span></label>`;
-  }).join('') : '<div class="hint">還沒有照片。拍好「上班回報」和「離店回報」後會自動收進來</div>';
+    return `<label class="src"><input type="checkbox" data-key="${esc(it.key)}" ${on ? 'checked' : ''} ${!on && M.sel.length >= 4 ? 'disabled' : ''}><img src="${it.url}" alt=""><span class="grow">${esc(it.b.name)}<br><small class="sub">${tr(it.label)}　<span class="mono">${hm(it.time)}</span></small></span></label>`;
+  }).join('') : `<div class="hint">${tr('還沒有照片。拍好「上班回報」和「離店回報」後會自動收進來')}</div>`;
   const picked = M.items.filter(i => M.sel.includes(i.key)), n = picked.length;
   const opts = LAYOUTS[n];
-  $('mNote').textContent = M.items.length > 4 ? '最多合成 4 張，超過請分兩次合成' : (n < 2 && M.items.length ? '請至少勾選 2 張' : '');
+  $('mNote').textContent = M.items.length > 4 ? tr('最多合成 4 張，超過請分兩次合成') : (n < 2 && M.items.length ? tr('請至少勾選 2 張') : '');
   $('mLayouts').hidden = !opts; $('mImg').hidden = $('mActs').hidden = !opts;
   if (!opts) { M.file = null; return; }
   if (!opts.some(o => o[0] === M.layout)) M.layout = opts[0][0];
-  $('mLayouts').innerHTML = opts.map(([k, name]) => `<button data-layout="${k}" class="${k === M.layout ? 'on' : ''}">${layoutThumb(k, n)}${name}</button>`).join('');
+  $('mLayouts').innerHTML = opts.map(([k, name]) => `<button data-layout="${k}" class="${k === M.layout ? 'on' : ''}">${layoutThumb(k, n)}${tr(name)}</button>`).join('');
   mergeDraw(picked);
 }
 function mergeDraw(picked) {
@@ -1471,16 +1592,16 @@ $('dMerge').addEventListener('close', () => { M.items.forEach(i => URL.revokeObj
 
 /* ---------- 設定 ---------- */
 function renderSettings() {
-  $('sName').value = cfg.name; $('sWage').value = cfg.wage || ''; $('sCaption').value = cfg.caption; $('sShowItem').checked = cfg.showItem;
-  const tools = (key, i, timed) => `<div class="row">${timed ? `<button class="btn quiet" data-clear="${key}" data-i="${i}">清除時間</button>` : ''}<button class="btn quiet" data-up="${key}" data-i="${i}" ${i ? '' : 'disabled'}>上移</button><span class="grow"></span><button class="btn quiet" data-del="${key}" data-i="${i}">刪除</button></div>`;
-  const simple = key => cfg[key].map((x, i) => `<div class="edit"><input data-k="${key}" data-i="${i}" data-f="name" value="${esc(x.name)}" placeholder="名稱" aria-label="名稱">${tools(key, i, false)}</div>`).join('');
+  $('sName').value = cfg.name; $('sWage').value = cfg.wage || ''; $('sCaption').value = cfg.caption; $('sShowItem').checked = cfg.showItem; $('sLang').value = tr.lang;
+  const tools = (key, i, timed) => `<div class="row">${timed ? `<button class="btn quiet" data-clear="${key}" data-i="${i}">${tr('清除時間')}</button>` : ''}<button class="btn quiet" data-up="${key}" data-i="${i}" ${i ? '' : 'disabled'}>${tr('上移')}</button><span class="grow"></span><button class="btn quiet" data-del="${key}" data-i="${i}">${tr('刪除')}</button></div>`;
+  const simple = key => cfg[key].map((x, i) => `<div class="edit"><input data-k="${key}" data-i="${i}" data-f="name" value="${esc(x.name)}" placeholder="${tr('名稱')}" aria-label="${tr('名稱')}">${tools(key, i, false)}</div>`).join('');
   $('sBranches').innerHTML = simple('branches');
-  $('sItems').innerHTML = cfg.items.map((x, i) => `<div class="edit"><input data-k="items" data-i="${i}" data-f="name" value="${esc(x.name)}" placeholder="名稱" aria-label="名稱"><label class="row"><input type="checkbox" data-k="items" data-i="${i}" data-f="stamp" ${x.stamp ? 'checked' : ''}><span class="grow">浮水印加上即時時間</span></label>${tools('items', i, false)}</div>`).join('');
+  $('sItems').innerHTML = cfg.items.map((x, i) => `<div class="edit"><input data-k="items" data-i="${i}" data-f="name" value="${esc(x.name)}" placeholder="${tr('名稱')}" aria-label="${tr('名稱')}"><label class="row"><input type="checkbox" data-k="items" data-i="${i}" data-f="stamp" ${x.stamp ? 'checked' : ''}><span class="grow">${tr('浮水印加上即時時間')}</span></label>${tools('items', i, false)}</div>`).join('');
   $('sFlow').innerHTML = cfg.flow.map((x, i) => `<div class="edit">
-    <input data-k="flow" data-i="${i}" data-f="name" value="${esc(x.name)}" placeholder="步驟名稱" aria-label="步驟名稱">
-    <div class="two"><label class="f"><small>開始</small><input type="time" class="mono" data-k="flow" data-i="${i}" data-f="start" value="${x.start || ''}"></label><label class="f"><small>截止</small><input type="time" class="mono" data-k="flow" data-i="${i}" data-f="deadline" value="${x.deadline || ''}"></label></div>
-    <label class="f"><small>說明，一行一點</small><textarea rows="3" data-k="flow" data-i="${i}" data-f="notes">${esc(x.notes || '')}</textarea></label>
-    <div class="row"><label class="row grow"><input type="checkbox" data-k="flow" data-i="${i}" data-f="must" ${x.must ? 'checked' : ''}>務必完成</label><label class="row grow"><input type="checkbox" data-k="flow" data-i="${i}" data-f="optional" ${x.optional ? 'checked' : ''}>可跳過</label></div>
+    <input data-k="flow" data-i="${i}" data-f="name" value="${esc(x.name)}" placeholder="${tr('步驟名稱')}" aria-label="${tr('步驟名稱')}">
+    <div class="two"><label class="f"><small>${tr('開始')}</small><input type="time" class="mono" data-k="flow" data-i="${i}" data-f="start" value="${x.start || ''}"></label><label class="f"><small>${tr('截止')}</small><input type="time" class="mono" data-k="flow" data-i="${i}" data-f="deadline" value="${x.deadline || ''}"></label></div>
+    <label class="f"><small>${tr('說明，一行一點')}</small><textarea rows="3" data-k="flow" data-i="${i}" data-f="notes">${esc(x.notes || '')}</textarea></label>
+    <div class="row"><label class="row grow"><input type="checkbox" data-k="flow" data-i="${i}" data-f="must" ${x.must ? 'checked' : ''}>${tr('務必完成')}</label><label class="row grow"><input type="checkbox" data-k="flow" data-i="${i}" data-f="optional" ${x.optional ? 'checked' : ''}>${tr('可跳過')}</label></div>
     ${tools('flow', i, true)}</div>`).join('');
 }
 $('dSettings').addEventListener('input', e => {
@@ -1491,7 +1612,7 @@ $('dSettings').addEventListener('input', e => {
 });
 $('dSettings').addEventListener('click', e => {
   const b = e.target.closest('button'), d = b ? b.dataset : {};
-  if (d.del) { if (!confirm('確定刪除？')) return; cfg[d.del].splice(d.i, 1); }
+  if (d.del) { if (!confirm(tr('確定刪除？'))) return; cfg[d.del].splice(d.i, 1); }
   else if (d.up) { const a = cfg[d.up], i = +d.i; [a[i-1], a[i]] = [a[i], a[i-1]]; }
   else if (d.clear) { cfg[d.clear][d.i].deadline = ''; cfg[d.clear][d.i].start = ''; }
   else return;
@@ -1546,16 +1667,16 @@ $('dPreview').addEventListener('cancel', e => { e.preventDefault(); closePreview
 $('lockVideo').onchange = () => { visit().locked = $('lockVideo').checked; save(); render(); };
 $('nextBranches').onclick = e => {
   const id = e.target.dataset.next; if (!id) return;
-  if (!visit().locked && !confirm('還沒勾選鎖門錄影，確定要換店？')) return;
+  if (!visit().locked && !confirm(tr('還沒勾選鎖門錄影，確定要換店？'))) return;
   day.current = id; save(); $('dLeave').close(); render(); scrollTo(0, 0);
 };
 $('lastStore').onclick = () => { $('dLeave').close(); $('attText').scrollIntoView({block: 'center'}); };
 $('btnReset').onclick = () => {
-  if (!confirm(`確定重置「${branch().name}」今天的紀錄？`)) return;
+  if (!confirm(tr('確定重置「{0}」今天的紀錄？', branch().name))) return;
   dbDelPrefix(`${day.date}|${day.current}|`).then(refreshCount);
   delete day.visits[day.current]; save(); render();
 };
-$('clearDay').onclick = () => { if (confirm('確定清除今天全部紀錄？')) { resetDay(); $('dSettings').close(); } };
+$('clearDay').onclick = () => { if (confirm(tr('確定清除今天全部紀錄？'))) { resetDay(); $('dSettings').close(); } };
 $('clockIn').onchange = e => { day.clockIn = e.target.checked; save(); };
 $('clockOut').onchange = e => { day.clockOut = e.target.checked; save(); };
 $('attStart').oninput = e => { day.start = e.target.value.trim(); day.startManual = !!day.start; save(); renderAtt(); };
@@ -1566,6 +1687,21 @@ $('attLine').onclick = () => { if (attReady()) location.href = 'https://line.me/
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadSched(); if (!document.querySelector('dialog[open]')) render(); } });
 setInterval(() => { if (day.date !== workDay() && !document.querySelector('dialog[open]')) render(); else { tick(); renderAtt(); } }, 20000);
+
+/* ---------- 介面語言：靜態文字 ---------- */
+// 開啟時記下 HTML 裡寫死的中文（文字、aria-label、placeholder、alt），切換語言時照翻譯表換掉
+const I18N_ATTRS = ['aria-label', 'placeholder', 'alt'], i18nNodes = [];
+{
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) if (EN[n.nodeValue.trim()] && !n.parentNode.closest('script')) i18nNodes.push([n, n.nodeValue]);
+  document.querySelectorAll(I18N_ATTRS.map(a => `[${a}]`).join(',')).forEach(el => { for (const a of I18N_ATTRS) { const v = el.getAttribute(a); if (v && EN[v.trim()]) i18nNodes.push([el, v, a]); } });
+}
+function applyLang() {
+  document.documentElement.lang = tr.lang === 'en' ? 'en' : 'zh-Hant-TW';
+  for (const [n, zh, a] of i18nNodes) { const k = zh.trim(), v = zh.replace(k, () => tr(k)); if (a) n.setAttribute(a, v); else n.nodeValue = v; }
+}
+$('sLang').onchange = e => { cfg.lang = tr.lang = e.target.value === 'en' ? 'en' : 'zh'; save(); applyLang(); renderSettings(); render(); };
+applyLang();
 render();
 loadSched();
 </script>

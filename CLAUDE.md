@@ -20,6 +20,7 @@
 - 分店名稱要醒目：頁首店名 26px 粗體橘色；拍照視窗和預覽視窗用 28px 大字橘色顯示分店；分店列的順序數字也放大
 - 改預設值或資料結構時，**不能蓋掉使用者在手機上自己改過的設定**：把 `cfg.ver` 加 1，在對應的 `if (savedVer < N)` 區塊只補新東西、改需要改的欄位
 - 介面文字用繁體中文，不用 emoji，不用驚嘆號
+- 中英文切換（v3.2.13）：介面文字一律包 `tr('中文原文', ...參數)`，翻譯表 `EN` 以中文原文當 key，參數用 `{0}`；新增介面文字時要一起加英文翻譯，查不到會顯示中文。HTML 寫死的文字（含 aria-label、placeholder、alt）由 `applyLang()` 依翻譯表替換。項目、流程名稱與說明是預設值時顯示英文，使用者改過的照原樣。**傳到 LINE 群組的內容一律中文**：浮水印、滯留框、回報文字 `caption`、出勤回報、複製進貨量、檔名，不要包 `tr()`。`EN` 要宣告在設定升級區塊之前；函式裡常有區域變數 `t`，所以翻譯函式叫 `tr`
 - 設定升級區塊在檔案前段就會執行，裡面呼叫到的函式不能用到後面才宣告的 `let`／`const`（例如 `toast()` 的計時器改存在 `toast.timer`），否則儲存失敗時整個 App 會停住
 
 ## 工作方式（和 Claude 合作）
@@ -31,7 +32,7 @@
 - 有新的規則或決定，順便更新這份 CLAUDE.md
 
 ## 資料（全部存在手機本機）
-- `localStorage['report.cfg']`：設定。`ver`（目前 9）、`name`、`wage`（時薪，預設 216，設定頁可改）、`branches`、`items`（拍照回報項目）、`flow`（作業流程）、`caption`、`showItem`、`wmPos`（`{main:[fx,fy], det:[fx,fy]}`，0～1 為框在可移動範圍內的位置，沒有就用預設左下／左上）
+- `localStorage['report.cfg']`：設定。`ver`（目前 10）、`lang`（介面語言 `'zh'`／`'en'`，預設 zh，設定頁最上面切換）、`name`、`wage`（時薪，預設 216，設定頁可改）、`branches`、`items`（拍照回報項目）、`flow`（作業流程）、`caption`、`showItem`、`wmPos`（`{main:[fx,fy], det:[fx,fy]}`，0～1 為框在可移動範圍內的位置，沒有就用預設左下／左上）
   - item：`{id, name, stamp?, detail?: 'box'|'each', detFrom?, link?}`。`detFrom` 表示滯留資料借用另一個項目（滯留日期表 `detFrom:'stay'`）；`stamp` 浮水印加時間；`detail` 有滯留欄位（box 第二欄叫裸箱，each 叫包裹）；`link` 對應流程步驟，該步驟跳過時照片也算完成；照片「存相簿」或「傳 LINE」任一步完成，就自動勾選該步驟
   - flow：`{id, name, start?, deadline?, must?, optional?, notes}`
 - `localStorage['report.day']`：當日紀錄。`visits[分店id] = {items, tasks, locked, intake}`
