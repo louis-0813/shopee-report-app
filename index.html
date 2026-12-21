@@ -6,14 +6,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="拍照回報">
-<meta name="theme-color" content="#f5f5f4" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#0e0c0f">
 <meta name="robots" content="noindex">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>拍照回報</title>
 <style>
-:root{color-scheme:light dark;--sh1:0 1px 1px rgba(0,0,0,.03),0 2px 4px rgba(0,0,0,.03),0 6px 16px rgba(0,0,0,.04);--sh2:0 1px 2px rgba(0,0,0,.12),0 4px 8px rgba(0,0,0,.1),0 12px 24px rgba(0,0,0,.12),0 24px 48px rgba(0,0,0,.08);--bg:#f5f5f4;--s1:#fff;--s2:#eeeeec;--ink:#1c1c1a;--sub:#52524e;--mute:#6b6b66;--line:rgba(28,28,26,.1);--acc:#c2410c;--on-acc:#fff;--warn:#a85a00;--bad:#b42318;--bad-bg:rgba(180,35,24,.07);--slot:rgba(28,28,26,.12);--ease:cubic-bezier(.2,.7,.2,1)}
-@media (prefers-color-scheme:dark){:root{--sh1:none;--sh2:0 2px 4px rgba(0,0,0,.4),0 8px 16px rgba(0,0,0,.35),0 16px 32px rgba(0,0,0,.3);--bg:#121212;--s1:#1b1b1a;--s2:#262625;--ink:#f1f1ef;--sub:#b4b4af;--mute:#8f8f8a;--line:rgba(241,241,239,.1);--acc:#f28a4b;--on-acc:#1c0e05;--warn:#e8a64a;--bad:#ff8f84;--bad-bg:rgba(255,143,132,.1);--slot:rgba(241,241,239,.14)}}
+:root{color-scheme:dark;--bg:#0e0c0f;--s1:#161417;--s2:#1f1d21;--ink:#faf8fa;--sub:#d6d6d5;--mute:#a3a0a4;--line:#262427;--acc:#f2c6b4;--on-acc:#040404;--act:#ece6e3;--on-act:#040404;--glow:rgba(242,198,180,.22);--warn:#f5c26b;--bad:#ff8f84;--bad-bg:rgba(255,143,132,.1);--slot:rgba(250,248,250,.12);--sh1:inset 0 1px 0 rgba(255,255,255,.04),0 1px 2px rgba(0,0,0,.5),0 8px 24px rgba(0,0,0,.35);--sh2:0 0 40px var(--glow),0 2px 4px rgba(0,0,0,.5),0 12px 28px rgba(0,0,0,.45);--disp:"EB Garamond","Songti TC","Noto Serif TC",serif;--body:"IBM Plex Mono","PingFang TC","Noto Sans TC",monospace;--r:8px;--ease:cubic-bezier(.22,1,.36,1)}
+/* 風格 v3.3（深色、柔光、襯線標題＋等寬內文）：只有深色一套，不跟手機切換 */
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;padding-bottom:calc(112px + env(safe-area-inset-bottom))}
 .mono{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-variant-numeric:tabular-nums}
@@ -278,6 +277,69 @@ dialog[open]::backdrop{animation:fadeIn .22s ease-out;-webkit-backdrop-filter:bl
 .xp .det{border-radius:10px}
 .xp:last-child{border-bottom:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after,::backdrop{transition:none!important;animation:none!important}[data-hold].holding::before{transition:transform 1.5s linear!important}}
+/* ---------- 風格 v3.3：深色底、品牌色只當柔光；按鈕、面板、文字維持中性 ---------- */
+@font-face{font-family:"EB Garamond";src:url(fonts/ebgaramond.woff2) format("woff2");font-weight:400 800;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(fonts/plexmono-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(fonts/plexmono-500.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(fonts/plexmono-600.woff2) format("woff2");font-weight:600;font-display:swap}
+html{background:var(--bg)}
+body{font-family:var(--body);font-size:16px;background:radial-gradient(90% 420px at 15% -60px,rgba(242,198,180,.13),transparent 70%) no-repeat,var(--bg)}
+.mono{font-family:var(--body)}
+::selection{background:rgba(242,198,180,.35);color:var(--ink)}
+/* 標題與大數字用襯線字 */
+#branchTitle,.bigbranch,.sh h3,.due .big b,.ov b,.rm-big,.stat b,.hdhour b{font-family:var(--disp);font-variant-numeric:lining-nums tabular-nums;letter-spacing:0}
+#branchTitle{font-size:28px;font-weight:600;line-height:34px}
+/* 總覽小字：只在空白和頓號後換行，不拆開店名 */
+.ov>div>span{text-wrap:balance;word-break:keep-all}
+.bigbranch{font-weight:600;text-shadow:0 0 24px var(--glow)}
+.sh h3{font-size:22px;font-weight:500}
+.due .big b{font-size:60px;line-height:60px;font-weight:500}
+.due .big b{--lh:60px}
+.ov b{font-size:34px;line-height:36px;font-weight:500}
+.ov b{--lh:36px}
+.hdhour b{font-size:22px;font-weight:500}
+h2{font-size:12px;letter-spacing:.04em;color:var(--mute)}
+/* 圓角統一 8px */
+.card,.ov,.det,.edit,.alert,.calc,pre,.seg button,.btn,.chips button,.chips .pill,input:not([type=checkbox]),select,textarea,.icon-btn,#pimg,#mImg,.skel{border-radius:var(--r)}
+dialog{border-radius:16px 16px 0 0;background:var(--s1);border-top:1px solid var(--line)}
+dialog::backdrop{background:rgba(6,5,7,.6)}
+.pact{background:var(--s1)}
+input:not([type=checkbox]),select,textarea{background:var(--bg);border-color:var(--line)}
+/* 主要按鈕中性淺色；品牌色只出現在店名、完成標記和柔光 */
+.btn.pri{background:var(--act);border-color:var(--act);color:var(--on-act)}
+.btn.pri:active{opacity:.85}
+.btn{background:var(--s2)}
+input[type=checkbox]:checked{background:var(--act);border-color:var(--act)}
+input[type=checkbox]:checked::after{border-color:var(--on-act)}
+.slots i::after{background:var(--act)}
+.chips .pill{background:var(--act)}
+.chips button.on{color:var(--on-act)}
+.chips button{background:var(--s1)}
+#fab{background:var(--act);color:var(--on-act);box-shadow:var(--sh2)}
+/* 截止卡片後面一圈柔光 */
+.due{box-shadow:var(--sh1),0 24px 64px -24px var(--glow)}
+.due.bad{box-shadow:var(--sh1),0 24px 64px -24px rgba(255,143,132,.3)}
+header{background:var(--bg)}
+header.small{background:color-mix(in srgb,var(--bg) 78%,transparent)}
+#toast{background:var(--act);color:var(--on-act)}
+/* ---------- 毛玻璃：背後有柔光，卡片、頁首、視窗半透明再模糊 ---------- */
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(420px 320px at 10% 6%,rgba(242,198,180,.28),transparent 70%),radial-gradient(380px 300px at 95% 48%,rgba(242,198,180,.16),transparent 70%),radial-gradient(360px 280px at 20% 92%,rgba(196,170,230,.08),transparent 70%)}
+/* 底色放在 html，body 透明，柔光才不會被蓋住 */
+body{background:transparent}
+.card,.ov{background:rgba(30,27,32,.55);-webkit-backdrop-filter:blur(20px) saturate(140%);backdrop-filter:blur(20px) saturate(140%);border-color:rgba(255,255,255,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 8px 24px rgba(0,0,0,.3)}
+.due{box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 8px 24px rgba(0,0,0,.3),0 24px 64px -24px var(--glow)}
+.due.bad{box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 8px 24px rgba(0,0,0,.3),0 24px 64px -24px rgba(255,143,132,.3)}
+.ov>div{border-left-color:rgba(255,255,255,.07)}
+.item,.step,.chk{border-bottom-color:rgba(255,255,255,.06)}
+header,header.small{background:rgba(14,12,15,.72);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);border-bottom-color:rgba(255,255,255,.07)}
+.chips button{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.08)}
+dialog{background:rgba(24,21,26,.78);-webkit-backdrop-filter:blur(28px) saturate(150%);backdrop-filter:blur(28px) saturate(150%);border-top-color:rgba(255,255,255,.1)}
+dialog::backdrop{background:rgba(6,5,7,.45);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.pact{background:rgba(24,21,26,.9);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-top-color:rgba(255,255,255,.08)}
+.btn{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.09)}
+.xp{background:rgba(255,255,255,.03)}
+.item.open{background:rgba(255,255,255,.05)}
+#toast{background:rgba(236,230,227,.92);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 </style>
 </head>
 <body>
