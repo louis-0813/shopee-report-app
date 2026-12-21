@@ -209,7 +209,12 @@ button.hist:active{background:var(--s2)}
 .src img{width:36px;height:48px;object-fit:cover;border-radius:4px;background:var(--s2)}
 #toast{position:fixed;left:50%;top:42%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:99;pointer-events:none;font-size:14px}
 [hidden]{display:none!important}
-/* ---------- 動態：完成彈跳、圖示漸變、遮罩展開、視窗滑入 ---------- */
+/* ---------- 長按確認（11）：會刪資料或清紀錄的按鈕，按住 1.5 秒填滿才執行，中途放開歸零 ---------- */
+[data-hold]{position:relative;isolation:isolate;overflow:hidden;color:var(--bad);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+[data-hold]::before{content:"";position:absolute;inset:0;z-index:-1;background:color-mix(in srgb,var(--bad) 20%,transparent);transform:scaleX(0);transform-origin:left;pointer-events:none}
+[data-hold].holding::before{transform:scaleX(1);transition:transform 1.5s linear}
+.btn[data-hold]{color:var(--bad)}
+/* 動態：完成彈跳、圖示漸變、遮罩展開、視窗滑入 ---------- */
 @keyframes pop{0%{transform:scale(1)}30%{transform:scale(.95)}65%{transform:scale(1.05)}100%{transform:scale(1)}}
 @keyframes ring{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--acc) 45%,transparent)}100%{box-shadow:0 0 0 10px color-mix(in srgb,var(--acc) 0%,transparent)}}
 @keyframes icIn{from{transform:scale(.8);filter:blur(4px);opacity:0}to{transform:none;filter:none;opacity:1}}
@@ -263,7 +268,7 @@ dialog[open]::backdrop{animation:fadeIn .22s ease-out;-webkit-backdrop-filter:bl
 /* 同心圓角（83）：展開區內的滯留框比外框小一階 */
 .xp .det{border-radius:10px}
 .xp:last-child{border-bottom:0}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after,::backdrop{transition:none!important;animation:none!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after,::backdrop{transition:none!important;animation:none!important}[data-hold].holding::before{transition:transform 1.5s linear!important}}
 </style>
 </head>
 <body>
@@ -325,7 +330,7 @@ dialog[open]::backdrop{animation:fadeIn .22s ease-out;-webkit-backdrop-filter:bl
       </div>
       <button class="btn" id="inCopy"><svg class="ic"><use href="#i-copy"/></svg>複製進貨量</button>
     </div>
-    <p style="margin:12px 0 0"><button class="btn quiet" id="btnReset">重置本店紀錄</button></p>
+    <p style="margin:12px 0 0"><button class="btn quiet" id="btnReset" data-hold>重置本店紀錄</button></p>
   </div>
 
   <h2><span>出勤回報</span></h2>
@@ -390,7 +395,7 @@ dialog[open]::backdrop{animation:fadeIn .22s ease-out;-webkit-backdrop-filter:bl
     </div>
     <div class="two" id="pmorePanel" hidden>
       <button class="btn" id="pcopy"><svg class="ic"><use href="#i-copy"/></svg>複製文字</button>
-      <button class="btn" id="pwmReset">位置還原</button>
+      <button class="btn" id="pwmReset" data-hold>位置還原</button>
     </div>
   </div>
 </dialog>
@@ -437,7 +442,7 @@ dialog[open]::backdrop{animation:fadeIn .22s ease-out;-webkit-backdrop-filter:bl
     <label class="f"><small>回報文字格式，可用 {日期} {時間} {分店} {項目}</small><input id="sCaption"></label>
     <div class="card"><label class="chk"><input type="checkbox" id="sShowItem"><span class="grow">浮水印加上回報項目名稱</span></label></div>
     <button class="btn pri" data-close>完成</button>
-    <button class="btn quiet" id="clearDay">清除今天全部紀錄</button>
+    <button class="btn quiet" id="clearDay" data-hold style="margin-top:24px">清除今天全部紀錄</button>
   </div>
 </dialog>
 <dialog id="dRemind">
@@ -472,7 +477,7 @@ dialog[open]::backdrop{animation:fadeIn .22s ease-out;-webkit-backdrop-filter:bl
     <label class="f"><small>休息時間（分鐘，沒有休息填「無」）</small><input id="aeRest"></label>
     <div class="sub" id="aeMsg" style="color:var(--bad)"></div>
     <button class="btn pri" id="aeSave">儲存</button>
-    <button class="btn quiet" id="aeDel">刪除這天</button>
+    <button class="btn quiet" id="aeDel" data-hold style="margin-top:12px">刪除這天</button>
   </div>
 </dialog>
 <dialog id="dWeek">
@@ -600,7 +605,9 @@ const EN = {
   '重新分配完有到貨或滯留，看最後上架時間，間隔 15 分鐘再上架': 'If parcels arrive or are held after reallocation, wait 15 minutes after the last shelving time before shelving',
   '離店前確認門市地板沒有大型垃圾或紙屑': 'Before leaving, check the floor has no large trash or paper scraps',
   // v3.2.14
-  '更多': 'More', '收起': 'Less', '處理中': 'Processing'
+  '更多': 'More', '收起': 'Less', '處理中': 'Processing',
+  // v3.2.16
+  '長按 1.5 秒確認': 'Press and hold for 1.5 seconds to confirm', '已清除今天全部紀錄': 'Cleared all of today\'s records'
 };
 function tr(s, ...a) {
   let r = (tr.lang === 'en' && EN[s]) || s;
@@ -1294,11 +1301,11 @@ $('aeSave').onclick = () => {
   histMonth = periodOf(d);
   save(); render(); renderHist(); $('dAttEdit').close();
 };
-$('aeDel').onclick = () => {
-  if (!aeOrig || !confirm(tr('確定刪除 {0} 的出勤紀錄？', fmtMD(aeOrig)))) return;
+$('aeDel').addEventListener('hold', () => {
+  if (!aeOrig) return;
   delete att[aeOrig]; if (aeOrig === day.date) clearToday();
   save(); render(); renderHist(); $('dAttEdit').close();
-};
+});
 function shiftMonth(n) { const [y, m] = histMonth.split('-').map(Number), d = new Date(Date.UTC(y, m - 1 + n, 1)); histMonth = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}`; renderHist(); }
 function renderHistSum() { const p = periodOf(day.date), {sum, days, pay} = monthTotal(p); $('histSum').textContent = tr('本月：{0} 天，共 {1}，薪水 {2} 元', days, fmtH(sum), money(pay)); $('hdHour').textContent = fmtH(sum); $('hdPay').textContent = tr('{0} 元', money(pay)); if (cfg.branches.length) renderOverview(); }
 
@@ -1358,7 +1365,7 @@ function renderDetInner(box, branchId, itemId) {
   const at = `data-b="${branchId}" data-item="${detKey(itemId)}"`, only = dateOnly(itemId);
   let h = `<div class="det" data-box="${box}" data-view="${itemId}"><div class="row"><span class="ttl grow">${tr('滯留')}</span><span class="sub mono" data-sum>${detHead(itemId, d)}</span></div>`;
   d.rows.forEach((x, i) => {
-    h += `<div class="drow"><div class="row"><label class="f grow"><small>${tr('物流箱日期')}</small><input type="date" class="mono" ${at} data-d="date" data-i="${i}" value="${x.date}"></label><button type="button" class="btn quiet" data-del-row="${i}" ${at}>${tr('刪除')}</button></div>
+    h += `<div class="drow"><div class="row"><label class="f grow"><small>${tr('物流箱日期')}</small><input type="date" class="mono" ${at} data-d="date" data-i="${i}" value="${x.date}"></label><button type="button" class="btn quiet" data-del-row="${i}" data-hold ${at}>${tr('刪除')}</button></div>
       ${only ? `<label class="f"><small>${tr('原因')}</small>${reasonSel(x.reason, at + ` data-d="reason" data-i="${i}"`)}</label>` : `<div class="three"><label class="f"><small>${tr('物流箱')}</small><input type="number" inputmode="numeric" min="0" class="mono" ${at} data-d="box" data-i="${i}" value="${x.box || ''}" placeholder="0"></label><label class="f"><small>${tr(unitName(type))}</small><input type="number" inputmode="numeric" min="0" class="mono" ${at} data-d="bare" data-i="${i}" value="${x.bare || ''}" placeholder="0"></label><label class="f"><small>${tr('原因')}</small>${reasonSel(x.reason, at + ` data-d="reason" data-i="${i}"`)}</label></div>`}</div>`;
   });
   h += `<button type="button" class="btn" data-add-row ${at}>${tr('新增日期')}</button>`;
@@ -1392,13 +1399,15 @@ function onDet(e) {
 }
 function onDetClick(e) {
   const btn = e.target.closest('[data-add-row],[data-del-row]'); if (!btn) return;
+  // 刪除滯留日期列要長按（hold 事件），一般點擊只負責新增
+  if (btn.hasAttribute('data-del-row') && e.type !== 'hold') return;
   const {b, item} = btn.dataset, rec = detRec(b, item), box = btn.closest('.det').dataset.box;
   if (btn.hasAttribute('data-add-row')) rec.detail.rows.push(newRow());
   else rec.detail.rows.splice(+btn.dataset.delRow, 1);
   detChanged(box, b, item, rec, true);
   if (btn.hasAttribute('data-add-row')) { const ins = $(box).querySelectorAll('[data-d="date"]'); if (ins.length) ins[ins.length - 1].focus(); }
 }
-for (const id of ['shootDet', 'prevDet']) $(id).addEventListener('click', onDetClick);
+for (const id of ['shootDet', 'prevDet']) { $(id).addEventListener('click', onDetClick); $(id).addEventListener('hold', onDetClick); }
 for (const id of ['shootDet', 'prevDet']) { $(id).addEventListener('input', onDet); $(id).addEventListener('change', onDet); }
 $('shootItem').onchange = () => { renderDet('shootDet', day.current, $('shootItem').value); pdaWarn(); };
 // 拍完 PDA 充電照就不能再操作 PDA：本店還有其他照片沒拍時先提醒
@@ -1598,12 +1607,12 @@ function endDrag(e) {
 }
 $('pimg').addEventListener('pointerup', endDrag);
 $('pimg').addEventListener('pointercancel', endDrag);
-$('pwmReset').onclick = () => {
+$('pwmReset').addEventListener('hold', () => {
   if (!shot) return;
   delete cfg.wmPos;
   const r = day.visits[shot.branchId].items[shot.itemId]; if (r) r.saved = r.sent = false;
   save(); render(); compose(); toast('浮水印已回到原本的位置');
-};
+});
 function updatePreview() {
   const ready = !!(shot && shot.file) && !shot.needConfirm;
   $('psave').disabled = $('pline').disabled = !ready;
@@ -1754,7 +1763,7 @@ $('dMerge').addEventListener('close', () => { M.items.forEach(i => URL.revokeObj
 /* ---------- 設定 ---------- */
 function renderSettings() {
   $('sName').value = cfg.name; $('sWage').value = cfg.wage || ''; $('sCaption').value = cfg.caption; $('sShowItem').checked = cfg.showItem; $('sLang').value = tr.lang;
-  const tools = (key, i, timed) => `<div class="row">${timed ? `<button class="btn quiet" data-clear="${key}" data-i="${i}">${tr('清除時間')}</button>` : ''}<button class="btn quiet" data-up="${key}" data-i="${i}" ${i ? '' : 'disabled'}>${tr('上移')}</button><span class="grow"></span><button class="btn quiet" data-del="${key}" data-i="${i}">${tr('刪除')}</button></div>`;
+  const tools = (key, i, timed) => `<div class="row">${timed ? `<button class="btn quiet" data-clear="${key}" data-i="${i}" data-hold>${tr('清除時間')}</button>` : ''}<button class="btn quiet" data-up="${key}" data-i="${i}" ${i ? '' : 'disabled'}>${tr('上移')}</button><span class="grow"></span><button class="btn quiet" data-del="${key}" data-i="${i}" data-hold>${tr('刪除')}</button></div>`;
   const simple = key => cfg[key].map((x, i) => `<div class="edit"><input data-k="${key}" data-i="${i}" data-f="name" value="${esc(x.name)}" placeholder="${tr('名稱')}" aria-label="${tr('名稱')}">${tools(key, i, false)}</div>`).join('');
   $('sBranches').innerHTML = simple('branches');
   $('sItems').innerHTML = cfg.items.map((x, i) => `<div class="edit"><input data-k="items" data-i="${i}" data-f="name" value="${esc(x.name)}" placeholder="${tr('名稱')}" aria-label="${tr('名稱')}"><label class="row"><input type="checkbox" data-k="items" data-i="${i}" data-f="stamp" ${x.stamp ? 'checked' : ''}><span class="grow">${tr('浮水印加上即時時間')}</span></label>${tools('items', i, false)}</div>`).join('');
@@ -1771,14 +1780,17 @@ $('dSettings').addEventListener('input', e => {
   cfg.name = $('sName').value.trim(); cfg.wage = Math.max(0, parseInt($('sWage').value, 10) || 0); cfg.caption = $('sCaption').value; cfg.showItem = $('sShowItem').checked;
   save();
 });
-$('dSettings').addEventListener('click', e => {
+const onSettingsBtn = e => {
   const b = e.target.closest('button'), d = b ? b.dataset : {};
-  if (d.del) { if (!confirm(tr('確定刪除？'))) return; cfg[d.del].splice(d.i, 1); }
+  // 刪除、清除時間要長按才會進來（hold 事件）
+  if ((d.del || d.clear) && e.type !== 'hold') return;
+  if (d.del) cfg[d.del].splice(d.i, 1);
   else if (d.up) { const a = cfg[d.up], i = +d.i; [a[i-1], a[i]] = [a[i], a[i-1]]; }
   else if (d.clear) { cfg[d.clear][d.i].deadline = ''; cfg[d.clear][d.i].start = ''; }
   else return;
   save(); renderSettings();
-});
+};
+$('dSettings').addEventListener('click', onSettingsBtn); $('dSettings').addEventListener('hold', onSettingsBtn);
 for (const [btn, key, box] of [['addBranch','branches','sBranches'],['addItem','items','sItems'],['addFlow','flow','sFlow']]) {
   $(btn).onclick = () => { cfg[key].push({id: uid(), name: ''}); save(); renderSettings(); [...$(box).querySelectorAll('input[data-f=name]')].pop().focus(); };
 }
@@ -1808,6 +1820,7 @@ $('items').onclick = e => {
   if (xp) $('xpPanel').scrollIntoView({block: 'nearest', behavior: 'smooth'});
 };
 $('items').addEventListener('input', onDet); $('items').addEventListener('change', onDet);
+$('items').addEventListener('hold', e => { if (e.target.closest('.det')) onDetClick(e); });
 $('tasks').onchange = e => { const v = visit(), id = e.target.dataset.task; if (e.target.checked) { v.tasks[id] = true; popQ.push(`[data-task="${id}"]`); } else delete v.tasks[id]; save(); render(); };
 $('tasks').onclick = e => {
   const b = e.target.closest('[data-skip]'); if (!b) return;
@@ -1854,12 +1867,12 @@ $('nextBranches').onclick = e => {
   day.current = id; save(); $('dLeave').close(); render(); scrollTo(0, 0);
 };
 $('lastStore').onclick = () => { $('dLeave').close(); $('attText').scrollIntoView({block: 'center'}); };
-$('btnReset').onclick = () => {
-  if (!confirm(tr('確定重置「{0}」今天的紀錄？', branch().name))) return;
+$('btnReset').addEventListener('hold', () => {
+  if (!branch()) return;
   dbDelPrefix(`${day.date}|${day.current}|`).then(refreshCount);
   delete day.visits[day.current]; save(); render();
-};
-$('clearDay').onclick = () => { if (confirm(tr('確定清除今天全部紀錄？'))) { resetDay(); $('dSettings').close(); } };
+});
+$('clearDay').addEventListener('hold', () => { resetDay(); $('dSettings').close(); toast('已清除今天全部紀錄'); });
 $('clockIn').onchange = e => { day.clockIn = e.target.checked; save(); };
 $('clockOut').onchange = e => { day.clockOut = e.target.checked; save(); };
 $('attStart').oninput = e => { day.start = e.target.value.trim(); day.startManual = !!day.start; save(); renderAtt(); };
@@ -1868,6 +1881,23 @@ $('attRest').oninput = e => { day.rest = e.target.value.trim(); save(); renderAt
 $('attCopy').onclick = () => { if (attReady()) copy(attText()); };
 $('attLine').onclick = () => { if (attReady()) location.href = 'https://line.me/R/share?text=' + encodeURIComponent(attText()); };
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+// 長按確認（11）：data-hold 的按鈕按住 1.5 秒才送出 hold 事件；短按只提示要長按
+const HOLD_MS = 1500;
+let holdEl = null, holdTimer = 0;
+function holdStop() { clearTimeout(holdTimer); if (holdEl) holdEl.classList.remove('holding'); holdEl = null; }
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest('[data-hold]'); if (!b || b.disabled || (e.button && e.pointerType === 'mouse')) return;
+  holdStop(); holdEl = b; b.classList.add('holding');
+  holdTimer = setTimeout(() => { const el = holdEl; holdStop(); if (!el || !el.isConnected) return; el.dataset.held = '1'; pulse(el); el.dispatchEvent(new CustomEvent('hold', {bubbles: true})); }, HOLD_MS);
+});
+for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, holdStop);
+document.addEventListener('pointerout', e => { if (holdEl && e.target === holdEl && !holdEl.contains(e.relatedTarget)) holdStop(); });
+document.addEventListener('contextmenu', e => { if (e.target.closest('[data-hold]')) e.preventDefault(); });
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-hold]'); if (!b) return;
+  if (b.dataset.held) { delete b.dataset.held; return; }
+  toast('長按 1.5 秒確認');
+}, true);
 // 往下捲時頁首縮小（23）；用兩個門檻避免在邊界來回跳
 let hdSmall = false;
 addEventListener('scroll', () => { const v = hdSmall ? scrollY > 10 : scrollY > 60; if (v !== hdSmall) { hdSmall = v; document.querySelector('header').classList.toggle('small', v); } }, {passive: true});
