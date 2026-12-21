@@ -12,8 +12,8 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>拍照回報</title>
 <style>
-:root{color-scheme:light dark;--bg:#f5f5f4;--s1:#fff;--s2:#eeeeec;--ink:#1c1c1a;--sub:#52524e;--mute:#6b6b66;--line:rgba(28,28,26,.1);--acc:#c2410c;--on-acc:#fff;--warn:#a85a00;--bad:#b42318;--bad-bg:rgba(180,35,24,.07);--slot:rgba(28,28,26,.12);--ease:cubic-bezier(.2,.7,.2,1)}
-@media (prefers-color-scheme:dark){:root{--bg:#121212;--s1:#1b1b1a;--s2:#262625;--ink:#f1f1ef;--sub:#b4b4af;--mute:#8f8f8a;--line:rgba(241,241,239,.1);--acc:#f28a4b;--on-acc:#1c0e05;--warn:#e8a64a;--bad:#ff8f84;--bad-bg:rgba(255,143,132,.1);--slot:rgba(241,241,239,.14)}}
+:root{color-scheme:light dark;--sh1:0 1px 1px rgba(0,0,0,.03),0 2px 4px rgba(0,0,0,.03),0 6px 16px rgba(0,0,0,.04);--sh2:0 1px 2px rgba(0,0,0,.12),0 4px 8px rgba(0,0,0,.1),0 12px 24px rgba(0,0,0,.12),0 24px 48px rgba(0,0,0,.08);--bg:#f5f5f4;--s1:#fff;--s2:#eeeeec;--ink:#1c1c1a;--sub:#52524e;--mute:#6b6b66;--line:rgba(28,28,26,.1);--acc:#c2410c;--on-acc:#fff;--warn:#a85a00;--bad:#b42318;--bad-bg:rgba(180,35,24,.07);--slot:rgba(28,28,26,.12);--ease:cubic-bezier(.2,.7,.2,1)}
+@media (prefers-color-scheme:dark){:root{--sh1:none;--sh2:0 2px 4px rgba(0,0,0,.4),0 8px 16px rgba(0,0,0,.35),0 16px 32px rgba(0,0,0,.3);--bg:#121212;--s1:#1b1b1a;--s2:#262625;--ink:#f1f1ef;--sub:#b4b4af;--mute:#8f8f8a;--line:rgba(241,241,239,.1);--acc:#f28a4b;--on-acc:#1c0e05;--warn:#e8a64a;--bad:#ff8f84;--bad-bg:rgba(255,143,132,.1);--slot:rgba(241,241,239,.14)}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;padding-bottom:calc(112px + env(safe-area-inset-bottom))}
 .mono{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-variant-numeric:tabular-nums}
@@ -22,29 +22,44 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{border:0;background:none;padding:0;touch-action:manipulation;cursor:pointer}
 .row{display:flex;align-items:center;gap:12px}
 .grow{flex:1;min-width:0}
-header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(12px + env(safe-area-inset-top)) 16px 12px;border-bottom:1px solid var(--line)}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(12px + env(safe-area-inset-top)) 16px 12px;border-bottom:1px solid var(--line);transition:padding .2s var(--ease),background-color .2s}
+/* 往下捲時頁首縮小、背景模糊（23）；店名維持 26px */
+header.small{padding-top:calc(6px + env(safe-area-inset-top));padding-bottom:8px;background:color-mix(in srgb,var(--bg) 82%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+header.small #clock{max-height:0;opacity:0}
+header.small .chips{margin-top:8px}
 #branchTitle{font-size:26px;font-weight:700;line-height:32px;color:var(--acc);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hdhour{flex:none;text-align:right}
 .hdhour small{display:block;font-size:12px;line-height:16px;color:var(--mute)}
 .hdhour b{display:block;font-size:18px;line-height:24px;font-weight:600}
 .hdhour #hdPay{color:var(--sub)}
-#clock{font-size:13px;color:var(--mute);line-height:20px}
+#clock{display:block;font-size:13px;color:var(--mute);line-height:20px;max-height:20px;overflow:hidden;transition:max-height .2s var(--ease),opacity .2s}
 .icon-btn{width:44px;height:44px;border-radius:10px;display:grid;place-items:center;color:var(--sub)}
-.icon-btn:active{background:var(--s2)}
-.chips{display:flex;gap:8px;overflow-x:auto;margin-top:12px;scrollbar-width:none}
+.icon-btn{transition:transform .1s}
+.icon-btn:active{background:var(--s2);transform:scale(.96)}
+.step .skip{transition:transform .1s}
+.step .skip:active{transform:scale(.96)}
+.chips{position:relative;display:flex;gap:8px;overflow-x:auto;margin-top:12px;scrollbar-width:none;transition:margin-top .2s var(--ease)}
 .chips::-webkit-scrollbar{display:none}
 .chips button{flex:none;height:44px;padding:0 14px;border-radius:10px;background:var(--s1);border:1px solid var(--line);font-size:14px;display:flex;align-items:center;gap:6px;color:var(--sub);transition:background-color .15s var(--ease),color .15s var(--ease)}
-.chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:500}
+.chips button{position:relative;z-index:1}
+.chips button.on{background:transparent;color:var(--bg);border-color:transparent;font-weight:500}
+.chips button:active{transform:scale(.96)}
+/* 選中分店的深色底：換分店時滑過去（13 膠囊滑塊） */
+.chips .pill{position:absolute;left:0;top:0;height:44px;border-radius:10px;background:var(--ink);transition:transform .3s var(--ease),width .3s var(--ease)}
+/* 分店列還能橫向捲動時，邊緣淡出（88） */
+.chips.fr{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent)}
+.chips.fl{-webkit-mask-image:linear-gradient(90deg,transparent,#000 32px);mask-image:linear-gradient(90deg,transparent,#000 32px)}
+.chips.fl.fr{-webkit-mask-image:linear-gradient(90deg,transparent,#000 32px,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(90deg,transparent,#000 32px,#000 calc(100% - 32px),transparent)}
 .chips .ic{width:14px;height:14px;stroke-width:2}
 main{max-width:600px;margin:auto;padding:4px 16px 0}
 h2{font-size:13px;font-weight:500;color:var(--sub);margin:28px 0 8px;display:flex;justify-content:space-between;align-items:baseline}
 h2 .mono{color:var(--mute)}
-.card{background:var(--s1);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--sh1)}
 .slots{display:flex;gap:4px;margin:0 0 12px}
 .slots i{flex:1;height:4px;border-radius:2px;background:var(--slot);position:relative;overflow:hidden}
 .slots i::after{content:"";position:absolute;inset:0;background:var(--acc);transform:scaleX(0);transform-origin:left;transition:transform .4s var(--ease);transition-delay:var(--d,0ms)}
 .slots i.on::after{transform:scaleX(1)}
-.ov{display:grid;grid-template-columns:repeat(3,1fr);margin-top:12px;background:var(--s1);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.ov{display:grid;grid-template-columns:repeat(3,1fr);margin-top:12px;background:var(--s1);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--sh1)}
 .ov>div{padding:12px;border-left:1px solid var(--line);min-width:0}
 .ov>div:first-child{border-left:0}
 .ov small{display:block;font-size:12px;line-height:16px;color:var(--mute)}
@@ -118,8 +133,8 @@ input:not([type=checkbox]),select{width:100%;height:44px;padding:0 12px;border-r
 input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 label.f{display:block}
 label.f>small{display:block;font-size:12px;color:var(--mute);margin-bottom:4px}
-.btn{height:48px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--s1);display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:500;transition:background-color .15s var(--ease),opacity .15s}
-.btn:active{background:var(--s2)}
+.btn{height:48px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--s1);display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:500;transition:background-color .15s var(--ease),opacity .15s,transform .1s}
+.btn:active{background:var(--s2);transform:scale(.96)}
 .btn.pri{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
 .btn.pri:active{opacity:.85}
 .btn:disabled{opacity:.4}
@@ -148,7 +163,7 @@ label.f>small{display:block;font-size:12px;color:var(--mute);margin-bottom:4px}
 .wk .t{display:block;font-size:13px;color:var(--mute)}
 pre{margin:0;white-space:pre-wrap;font-size:14px;line-height:22px;background:var(--s2);border-radius:10px;padding:12px}
 .sub{color:var(--mute);font-size:13px}
-#fab{position:fixed;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:8;width:64px;height:64px;border-radius:32px;background:var(--acc);color:var(--on-acc);display:grid;place-items:center;box-shadow:0 4px 16px rgba(0,0,0,.22)}
+#fab{position:fixed;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:8;width:64px;height:64px;border-radius:32px;background:var(--acc);color:var(--on-acc);display:grid;place-items:center;box-shadow:var(--sh2);transition:transform .1s}
 #fab .ic{width:28px;height:28px}
 #fab:active{transform:scale(.96)}
 dialog{border:0;border-radius:20px 20px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom));width:100%;max-width:600px;max-height:92dvh;margin:auto auto 0;background:var(--bg);color:var(--ink);overflow:auto}
@@ -205,6 +220,31 @@ button.hist:active{background:var(--s2)}
 .st.pop{border-radius:999px}
 .pop .ic,input.pop::after{animation:icIn .2s ease-out}
 .rv{animation:reveal .28s var(--ease) both}
+/* 骨架淡出、照片淡入微上浮（14） */
+.pwrap{position:relative}
+.skel.out{position:absolute;inset:0;animation:fadeOut .2s ease-out forwards}
+#pimg.in{animation:liftIn .25s var(--ease) both}
+@keyframes fadeOut{to{opacity:0}}
+@keyframes liftIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+/* 里程表數字（30）：真正的文字隱形撐出寬度與基線，滾輪疊在上面 */
+.odo{position:relative;display:inline-block}
+.odo>.ov0{visibility:hidden}
+.odo>.ovr{position:absolute;left:0;top:0;display:flex;white-space:pre}
+.odo .col{display:inline-block;height:var(--lh);overflow:hidden}
+.odo .col>span{display:flex;flex-direction:column;transition:transform .5s var(--ease)}
+.odo .col>span>i{font-style:normal;height:var(--lh);line-height:var(--lh)}
+.due .big b{--lh:48px}
+.due .big b span{font-size:inherit;color:inherit}
+.ov b{--lh:32px}
+/* 分店全部完成：勾勾用畫線出現（36）；完成分店數字跳一下（25） */
+.ic.draw{stroke-dasharray:20;animation:draw .4s ease-out both}
+@keyframes draw{from{stroke-dashoffset:20}to{stroke-dashoffset:0}}
+.bump{display:inline-block;transform-origin:left bottom;animation:bump .35s var(--ease)}
+@keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.15)}100%{transform:scale(1)}}
+/* 往下滑關閉視窗（21），不回彈 */
+dialog.drag{transition:none}
+dialog.back{transition:transform .2s var(--ease)}
+dialog.away{transition:transform .16s ease-in;transform:translateY(100%)}
 dialog[open]{animation:sheetIn .22s var(--ease)}
 dialog[open]::backdrop{animation:fadeIn .22s ease-out;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 /* 選完照片、合成完成前的骨架 */
@@ -212,7 +252,16 @@ dialog[open]::backdrop{animation:fadeIn .22s ease-out;-webkit-backdrop-filter:bl
 @keyframes shimmer{from{background-position:100% 0}to{background-position:0 0}}
 /* 拍照清單原地展開 */
 .item.open{background:var(--s2)}
-.xp{display:flex;flex-direction:column;gap:12px;padding:12px 16px 16px;background:var(--s2);border-bottom:1px solid var(--line)}
+/* 展開區：grid-template-rows 0fr→1fr，下面的內容平滑往下推（24）；收起比展開快（73） */
+.xp{display:grid;grid-template-rows:1fr;background:var(--s2);border-bottom:1px solid var(--line)}
+.xp>.xpi{min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:12px;padding:12px 16px 16px}
+.xp.rv{animation:grow .28s var(--ease) both}
+.xp.rv>.xpi{animation:reveal .28s var(--ease) both}
+.xp.closing{animation:shrink .16s ease-in both}
+@keyframes grow{from{grid-template-rows:0fr}to{grid-template-rows:1fr}}
+@keyframes shrink{from{grid-template-rows:1fr}to{grid-template-rows:0fr}}
+/* 同心圓角（83）：展開區內的滯留框比外框小一階 */
+.xp .det{border-radius:10px}
 .xp:last-child{border-bottom:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after,::backdrop{transition:none!important;animation:none!important}}
 </style>
@@ -246,7 +295,7 @@ dialog[open]::backdrop{animation:fadeIn .22s ease-out;-webkit-backdrop-filter:bl
     <div class="tl" id="dueTl"></div>
   </div>
   <div class="ov" id="overview" hidden>
-    <div><small>完成分店</small><b class="mono" id="ovStore"></b><span id="ovStoreSub"></span></div>
+    <div><small>完成分店</small><b class="mono"><span id="ovStore"></span><span class="u" id="ovStoreAll"></span></b><span id="ovStoreSub"></span></div>
     <div><small>今日進貨</small><b class="mono" id="ovIn"></b><span id="ovInSub"></span></div>
     <div><small>今日滯留</small><b class="mono" id="ovStay"></b><span id="ovStaySub"></span></div>
   </div>
@@ -324,8 +373,8 @@ dialog[open]::backdrop{animation:fadeIn .22s ease-out;-webkit-backdrop-filter:bl
   <div class="sh"><h3 id="ptitle"></h3><button class="icon-btn" id="pclose" aria-label="完成"><svg class="ic"><use href="#i-x"/></svg></button></div>
   <div class="stack">
     <div id="pwarn"></div>
-    <div class="skel" id="pskel" hidden></div>
-    <canvas id="pimg" aria-label="浮水印預覽"></canvas>
+    <div class="pwrap"><div class="skel" id="pskel" hidden></div>
+    <canvas id="pimg" aria-label="浮水印預覽"></canvas></div>
     <div class="wmbar sub">按住浮水印框可以拖動位置</div>
     <div id="prevDet"></div>
     <label class="f"><small id="ptimeLbl">浮水印時間（台灣時間，可修改）</small><input type="datetime-local" id="ptime" class="mono"></label>
@@ -862,13 +911,16 @@ function renderOverview() {
   $('overview').hidden = !cfg.branches.length;
   if (!cfg.branches.length) return;
   const ids = todayBranchIds(), done = ids.filter(id => (day.visits[id] || {}).locked).length;
-  $('ovStore').innerHTML = ids.length ? `${done}<span class="u">/ ${ids.length}</span>` : '—';
+  odo($('ovStore'), ids.length ? done : '—'); $('ovStoreAll').textContent = ids.length ? `/ ${ids.length}` : '';
+  // 完成分店數增加時數字跳一下（25）
+  if (renderOverview.done !== undefined && ids.length && done > renderOverview.done) bump($('ovStore'));
+  renderOverview.done = ids.length ? done : undefined;
   const next = cfg.branches.find(b => b.id === ids.find(id => !(day.visits[id] || {}).locked));
   $('ovStoreSub').textContent = !ids.length ? tr('還沒開始') : next ? tr('下一家 {0}', next.name) : tr('全部離店');
   let ib = 0, ir = 0, sb = 0, sr = 0;
   for (const id of ids) { const v = day.visits[id]; if (!v) continue; const x = intakeOf(v); if (v.intake) { ib += x.box; ir += x.bare; } sb += x.st.box; sr += x.st.bare; }
-  $('ovIn').textContent = ib + ir; $('ovInSub').textContent = tr('物流箱 {0}、裸箱 {1}', ib, ir);
-  $('ovStay').textContent = sb + sr; $('ovStaySub').textContent = tr('物流箱 {0}、裸箱 {1}', sb, sr);
+  odo($('ovIn'), ib + ir); $('ovInSub').textContent = tr('物流箱 {0}、裸箱 {1}', ib, ir);
+  odo($('ovStay'), sb + sr); $('ovStaySub').textContent = tr('物流箱 {0}、裸箱 {1}', sb, sr);
 }
 
 /* ---------- 主畫面 ---------- */
@@ -880,10 +932,14 @@ function render() {
   $('branchTitle').textContent = b ? b.name : tr('請選擇分店');
   const ts = todayShift(), order = ts && !ts.off ? ts.branches.map(x => (schedBranch(x) || {}).id) : [];
   const rank = x => { const i = order.indexOf(x.id); return i < 0 ? 100 + cfg.branches.indexOf(x) : i; };
-  $('chips').innerHTML = [...cfg.branches].sort((a, c) => rank(a) - rank(c)).map(x => {
-    const v = day.visits[x.id], o = order.indexOf(x.id);
-    return `<button data-branch="${x.id}" class="${x.id === day.current ? 'on' : ''}">${o >= 0 ? `<span class="ord mono">${o + 1}</span>` : ''}${esc(x.name)}${v && v.locked ? ic('check') : ''}</button>`;
+  // 分店剛完成（勾了鎖門錄影）時，勾勾用畫線出現（36）
+  const lockedNow = cfg.branches.filter(x => (day.visits[x.id] || {}).locked).map(x => x.id), lockedBefore = render.locked;
+  render.locked = lockedNow;
+  $('chips').innerHTML = '<span class="pill" aria-hidden="true"></span>' + [...cfg.branches].sort((a, c) => rank(a) - rank(c)).map(x => {
+    const v = day.visits[x.id], o = order.indexOf(x.id), draw = lockedBefore && !lockedBefore.includes(x.id);
+    return `<button data-branch="${x.id}" class="${x.id === day.current ? 'on' : ''}">${o >= 0 ? `<span class="ord mono">${o + 1}</span>` : ''}${esc(x.name)}${v && v.locked ? `<svg class="ic${draw ? ' draw' : ''}"><use href="#i-check"/></svg>` : ''}</button>`;
   }).join('');
+  placePill(); chipFade();
   $('setupHint').hidden = cfg.branches.length > 0;
   $('visit').hidden = !b;
   if (b) {
@@ -913,7 +969,7 @@ function render() {
       if (!open) return row;
       // 原地展開：直接在這一列下面選相機或相簿，滯留欄位與 PDA 提醒也放在這裡
       const m = it.id === 'pda' ? pdaMissing() : [];
-      return row + `<div class="xp${xpAnim ? ' rv' : ''}" id="xpPanel">${m.length ? `<div class="alert bad" style="margin:0">${esc(tr('拍完 PDA 充電照後不能再操作 PDA。本店還有 {0} 項沒拍：', m.length) + m.map(i => tr(i.name)).join(tr('、')))}</div>` : ''}<div id="xpDet"></div><div class="two"><button class="btn pri" data-go="camera" data-for="${it.id}">${ic('camera')}${tr('開啟相機')}</button><button class="btn" data-go="album" data-for="${it.id}">${tr('從相簿選取')}</button></div></div>`;
+      return row + `<div class="xp${xpAnim ? ' rv' : ''}" id="xpPanel"><div class="xpi">${m.length ? `<div class="alert bad" style="margin:0">${esc(tr('拍完 PDA 充電照後不能再操作 PDA。本店還有 {0} 項沒拍：', m.length) + m.map(i => tr(i.name)).join(tr('、')))}</div>` : ''}<div id="xpDet"></div><div class="two"><button class="btn pri" data-go="camera" data-for="${it.id}">${ic('camera')}${tr('開啟相機')}</button><button class="btn" data-go="album" data-for="${it.id}">${tr('從相簿選取')}</button></div></div></div>`;
     }).join('');
     xpAnim = false;
     const xpId = xp.startsWith(b.id + '|') ? xp.slice(b.id.length + 1) : '';
@@ -931,6 +987,37 @@ function pulse(el) {
   el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
   const end = e => { if (e.target === el && e.animationName === 'pop') { el.classList.remove('pop'); el.removeEventListener('animationend', end); } };
   el.addEventListener('animationend', end);
+}
+// 里程表數字（30）：位數和格式沒變時只滾動每一位，變了就直接重建
+function odo(el, text) {
+  text = String(text);
+  if (el.dataset.v === text) return;
+  const old = el.dataset.v, isD = c => c >= '0' && c <= '9';
+  el.dataset.v = text; el.setAttribute('aria-label', text);
+  const same = old !== undefined && old.length === text.length && [...old].every((c, i) => isD(c) === isD(text[i]) && (isD(c) || c === text[i]));
+  if (!same) {
+    const col = c => `<span class="col"><span>${isD(c) ? [...'0123456789'].map(d => `<i>${d}</i>`).join('') : `<i>${esc(c)}</i>`}</span></span>`;
+    el.innerHTML = `<span class="odo" aria-hidden="true"><span class="ov0"></span><span class="ovr">${[...text].map(col).join('')}</span></span>`;
+  }
+  el.querySelector('.ov0').textContent = text;
+  el.querySelectorAll('.ovr>.col').forEach((c, i) => { if (isD(text[i])) c.firstChild.style.transform = `translateY(calc(${-text[i]} * var(--lh)))`; });
+}
+function bump(el) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); setTimeout(() => el.classList.remove('bump'), 400); }
+// 選中分店的深色底從上一個位置滑到新位置（13）
+function placePill() {
+  const c = $('chips'), p = c.querySelector('.pill'), on = c.querySelector('button.on');
+  if (!p) return;
+  if (!on) { p.hidden = true; placePill.last = null; return; }
+  const x = on.offsetLeft, w = on.offsetWidth, last = placePill.last;
+  const put = (x, w) => { p.style.transform = `translateX(${x}px)`; p.style.width = w + 'px'; };
+  if (last && (last[0] !== x || last[1] !== w)) { p.style.transition = 'none'; put(last[0], last[1]); void p.offsetWidth; p.style.transition = ''; }
+  put(x, w); placePill.last = [x, w];
+}
+// 分店列兩端還有東西時邊緣淡出（88）
+function chipFade() {
+  const c = $('chips');
+  c.classList.toggle('fr', c.scrollLeft + c.clientWidth < c.scrollWidth - 2);
+  c.classList.toggle('fl', c.scrollLeft > 2);
 }
 function flushPop() {
   if (!popQ.length || document.querySelector('dialog[open]')) return;
@@ -1018,8 +1105,8 @@ function tick() {
     due.className = 'card due' + (left <= 15 ? ' bad' : '');
     $('dueHd').textContent = left > 0 ? tr('下一個截止 {0}', time) : tr('已超過截止 {0}', time);
     const n = Math.abs(left);
-    if (left > 0 && n >= 60) { $('dueLeft').textContent = Math.floor(n / 60); $('dueUnit').textContent = tr('小時 {0} 分', n % 60); }
-    else { $('dueLeft').textContent = n; $('dueUnit').textContent = tr('分鐘'); }
+    if (left > 0 && n >= 60) { odo($('dueLeft'), Math.floor(n / 60)); $('dueUnit').textContent = tr('小時 {0} 分', n % 60); }
+    else { odo($('dueLeft'), n); $('dueUnit').textContent = tr('分鐘'); }
     $('dueName').textContent = g.names[0];
     const also = [];
     if (g.names.length > 1) also.push(tr('同時截止：') + g.names.slice(1).join(tr('、')));
@@ -1034,7 +1121,7 @@ function tick() {
     due.hidden = false;
     due.className = 'card due' + (rp.left <= 2 ? ' bad' : '');
     $('dueHd').textContent = tr(rp.left > 0 ? '本店回報 10 分鐘內完成' : '本店回報已超過 10 分鐘');
-    $('dueLeft').textContent = Math.abs(rp.left); $('dueUnit').textContent = tr('分鐘');
+    odo($('dueLeft'), Math.abs(rp.left)); $('dueUnit').textContent = tr('分鐘');
     $('dueName').textContent = tr('還有 {0} 項沒完成', rp.missing.length);
     $('dueAlso').innerHTML = `<div class="also">${esc(rp.missing.map(i => tr(i.name)).join(tr('、')))}</div>`;
     $('dueTl').innerHTML = ''; $('dueTl').hidden = true;
@@ -1374,6 +1461,7 @@ async function handleFile(input, fromAlbum) {
   xp = ''; shot = null; seq++;
   $('dShoot').close();
   $('ptitle').textContent = tr(itemCfg(itemId).name);
+  handleFile.n = (handleFile.n || 0) + 1; $('pskel').classList.remove('out');
   $('pskel').hidden = false; $('pimg').hidden = true;
   $('pwarn').innerHTML = ''; $('prevDet').innerHTML = ''; $('pconfirm').hidden = true;
   $('pmorePanel').hidden = true; $('pmore').setAttribute('aria-expanded', 'false'); $('pmore').textContent = tr('更多');
@@ -1384,7 +1472,10 @@ async function handleFile(input, fromAlbum) {
     const [img, exif] = await Promise.all([loadImage(file), fromAlbum ? exifTime(file) : null]);
     shot = {itemId, branchId, img, time: exif || picked, needConfirm: fromAlbum && !exif, file: null};
   } catch { $('dPreview').close(); render(); return toast('讀不到這張照片，請換一張'); }
-  $('pskel').hidden = true; $('pimg').hidden = false;
+  // 骨架淡出、照片淡入微上浮（14）；兩者同高，不會跳版
+  const pk = handleFile.n = (handleFile.n || 0) + 1, sk = $('pskel'), pi = $('pimg');
+  pi.hidden = false; pi.classList.remove('in'); void pi.offsetWidth; pi.classList.add('in');
+  sk.classList.add('out'); setTimeout(() => { if (handleFile.n === pk) { sk.hidden = true; sk.classList.remove('out'); } }, 200);
   const prev = day.visits[branchId].items[itemId] || {};
   day.visits[branchId].items[itemId] = {saved: false, sent: false, taken: true, detail: prev.detail};
   recordAttendance(); save(); render();
@@ -1707,7 +1798,13 @@ $('items').onclick = e => {
   if (go) { shootFor = go.dataset.for; $(go.dataset.go).click(); return; }
   const el = e.target.closest('.item[data-item]'); if (!el) return;
   const key = day.current + '|' + el.dataset.item;
-  xp = xp === key ? '' : key; xpAnim = !!xp; render();
+  if (xp === key) {
+    // 收起：先縮回去再重畫（收起比展開快）；減少動態效果時直接收
+    const p = $('xpPanel');
+    if (p && !matchMedia('(prefers-reduced-motion: reduce)').matches) { p.classList.remove('rv'); p.classList.add('closing'); setTimeout(() => { if (xp === key) { xp = ''; render(); } }, 160); return; }
+    xp = ''; render(); return;
+  }
+  xp = key; xpAnim = true; render();
   if (xp) $('xpPanel').scrollIntoView({block: 'nearest', behavior: 'smooth'});
 };
 $('items').addEventListener('input', onDet); $('items').addEventListener('change', onDet);
@@ -1771,6 +1868,36 @@ $('attRest').oninput = e => { day.rest = e.target.value.trim(); save(); renderAt
 $('attCopy').onclick = () => { if (attReady()) copy(attText()); };
 $('attLine').onclick = () => { if (attReady()) location.href = 'https://line.me/R/share?text=' + encodeURIComponent(attText()); };
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+// 往下捲時頁首縮小（23）；用兩個門檻避免在邊界來回跳
+let hdSmall = false;
+addEventListener('scroll', () => { const v = hdSmall ? scrollY > 10 : scrollY > 60; if (v !== hdSmall) { hdSmall = v; document.querySelector('header').classList.toggle('small', v); } }, {passive: true});
+$('chips').addEventListener('scroll', chipFade, {passive: true});
+addEventListener('resize', () => { placePill(); chipFade(); });
+// 視窗往下滑關閉（21）：視窗捲在最上面時往下拖，超過 120px 或甩得夠快就關，否則滑回原位；拖浮水印與輸入欄位不算
+function sheetDrag(d) {
+  let y0 = null, t0 = 0, dy = 0, on = false;
+  d.addEventListener('touchstart', e => {
+    y0 = e.touches.length === 1 && d.scrollTop <= 0 && !e.target.closest('canvas,input,select,textarea') ? e.touches[0].clientY : null;
+    t0 = e.timeStamp; dy = 0; on = false;
+  }, {passive: true});
+  d.addEventListener('touchmove', e => {
+    if (y0 === null) return;
+    dy = e.touches[0].clientY - y0;
+    if (!on) { if (dy < 0) { y0 = null; return; } if (dy < 8 || d.scrollTop > 0) return; on = true; d.classList.remove('back'); d.classList.add('drag'); }
+    e.preventDefault();
+    d.style.transform = `translateY(${Math.max(0, dy)}px)`;
+  }, {passive: false});
+  const end = e => {
+    if (y0 === null || !on) { y0 = null; return; }
+    y0 = null; on = false; d.classList.remove('drag');
+    if (dy > 120 || dy / Math.max(1, e.timeStamp - t0) > 0.6) {
+      d.classList.add('away'); d.style.transform = '';
+      setTimeout(() => { d.classList.remove('away'); if (d.open && d.dispatchEvent(new Event('cancel', {cancelable: true}))) d.close(); }, 160);
+    } else { d.classList.add('back'); d.style.transform = ''; setTimeout(() => d.classList.remove('back'), 200); }
+  };
+  d.addEventListener('touchend', end); d.addEventListener('touchcancel', end);
+}
+document.querySelectorAll('dialog').forEach(sheetDrag);
 // 視窗關掉後，把排隊中的完成彈跳播在清單上
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('close', () => setTimeout(flushPop, 30)));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadSched(); if (!document.querySelector('dialog[open]')) render(); } });
