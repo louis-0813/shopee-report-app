@@ -209,6 +209,15 @@ button.hist:active{background:var(--s2)}
 .src img{width:36px;height:48px;object-fit:cover;border-radius:4px;background:var(--s2)}
 #toast{position:fixed;left:50%;top:42%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:99;pointer-events:none;font-size:14px}
 [hidden]{display:none!important}
+/* 預覽視窗的分享鈕固定在視窗底部，每張照片都在同一個位置（40、60） */
+.pact{position:sticky;bottom:calc(-20px - env(safe-area-inset-bottom));margin:0 -16px calc(-20px - env(safe-area-inset-bottom));padding:10px 16px calc(16px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px;z-index:2}
+/* 合成中：按鈕底部跑一條進度條（15） */
+.btn.busy{position:relative;overflow:hidden}
+.btn.busy::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:40%;background:currentColor;opacity:.6;animation:busy 1s var(--ease) infinite}
+@keyframes busy{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+#attWarn{font-size:13px;color:var(--bad)}
+/* 標題與截止名稱換行平均（86） */
+h3,.due .what,.item .nm,.step .nm{text-wrap:balance}
 /* ---------- 長按確認（11）：會刪資料或清紀錄的按鈕，按住 1.5 秒填滿才執行，中途放開歸零 ---------- */
 [data-hold]{position:relative;isolation:isolate;overflow:hidden;color:var(--bad);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 [data-hold]::before{content:"";position:absolute;inset:0;z-index:-1;background:color-mix(in srgb,var(--bad) 20%,transparent);transform:scaleX(0);transform-origin:left;pointer-events:none}
@@ -341,7 +350,8 @@ dialog[open]::backdrop{animation:fadeIn .22s ease-out;-webkit-backdrop-filter:bl
         <label class="f"><small>上班時間</small><input id="attStart" class="mono" inputmode="numeric" maxlength="4" placeholder="1830"></label>
         <label class="f"><small>下班時間</small><input id="attEnd" class="mono" inputmode="numeric" maxlength="4" placeholder="2115"></label>
       </div>
-      <label class="f"><small>休息時間</small><input id="attRest"></label>
+      <div class="miss" id="attWarn" hidden>上下班時間請填 4 位數，例如 1830</div>
+      <label class="f"><small>休息時間（分鐘，沒有休息填「無」）</small><input id="attRest"></label>
       <pre id="attText"></pre>
       <div class="two">
         <button class="btn pri" id="attCopy"><svg class="ic"><use href="#i-copy"/></svg>複製文字</button>
@@ -385,17 +395,19 @@ dialog[open]::backdrop{animation:fadeIn .22s ease-out;-webkit-backdrop-filter:bl
     <label class="f"><small id="ptimeLbl">浮水印時間（台灣時間，可修改）</small><input type="datetime-local" id="ptime" class="mono"></label>
     <button class="btn" id="pconfirm" hidden>時間正確，使用這個時間</button>
     <div class="two">
-      <button class="btn pri" id="psave">1 存到相簿</button>
-      <button class="btn pri" id="pline">2 傳到 LINE</button>
-    </div>
-    <div class="sub">兩個按鈕都會開啟分享選單。第 1 步選「儲存影像」，第 2 步選「LINE」</div>
-    <div class="two">
       <button class="btn" id="pretake"><svg class="ic"><use href="#i-camera"/></svg>重拍</button>
       <button class="btn" id="pmore" aria-expanded="false">更多</button>
     </div>
     <div class="two" id="pmorePanel" hidden>
       <button class="btn" id="pcopy"><svg class="ic"><use href="#i-copy"/></svg>複製文字</button>
       <button class="btn" id="pwmReset" data-hold>位置還原</button>
+    </div>
+    <div class="sub">下面兩個按鈕都會開啟分享選單。第 1 步選「儲存影像」，第 2 步選「LINE」</div>
+    <div class="pact">
+      <div class="two">
+        <button class="btn pri" id="psave">1 存到相簿</button>
+        <button class="btn" id="pline">2 傳到 LINE</button>
+      </div>
     </div>
   </div>
 </dialog>
@@ -523,7 +535,7 @@ const EN = {
   '浮水印預覽': 'Watermark preview', '按住浮水印框可以拖動位置': 'Press and drag a watermark box to move it', '位置還原': 'Reset position',
   '浮水印時間（台灣時間，可修改）': 'Watermark time (Taiwan time, editable)', '浮水印日期（台灣時間，可修改）': 'Watermark date (Taiwan time, editable)',
   '時間正確，使用這個時間': 'Time is correct, use it', '1 存到相簿': '1 Save to Photos', '2 傳到 LINE': '2 Send to LINE', '已存相簿': 'Saved to Photos', '已傳 LINE': 'Sent to LINE',
-  '兩個按鈕都會開啟分享選單。第 1 步選「儲存影像」，第 2 步選「LINE」': 'Both buttons open the share sheet. Step 1: choose 「儲存影像」 (Save Image). Step 2: choose LINE.',
+  '下面兩個按鈕都會開啟分享選單。第 1 步選「儲存影像」，第 2 步選「LINE」': 'Both buttons open the share sheet. Step 1: choose 「儲存影像」 (Save Image). Step 2: choose LINE.',
   '重拍': 'Retake', '合成預覽': 'Combined preview', '存到相簿': 'Save to Photos',
   '這張照片沒有拍攝時間，目前填的是現在時間，請確認或修改': 'This photo has no capture time. The current time is filled in; confirm or change it.',
   '這張照片是 {0} 拍的，不是今天，請確認有沒有選錯': 'This photo was taken on {0}, not today. Check that you picked the right one.',
@@ -1476,6 +1488,7 @@ async function handleFile(input, fromAlbum) {
   $('pmorePanel').hidden = true; $('pmore').setAttribute('aria-expanded', 'false'); $('pmore').textContent = tr('更多');
   $('psave').disabled = $('pline').disabled = true;
   $('psave').textContent = $('pline').textContent = tr('處理中');
+  $('psave').classList.add('busy', 'pri'); $('pline').classList.add('busy'); $('pline').classList.remove('pri');
   if (!$('dPreview').open) $('dPreview').showModal();
   try {
     const [img, exif] = await Promise.all([loadImage(file), fromAlbum ? exifTime(file) : null]);
@@ -1620,9 +1633,12 @@ function updatePreview() {
   const r = day.visits[shot.branchId].items[shot.itemId] || {};
   $('psave').innerHTML = r.saved ? ic('check') + tr('已存相簿') : tr('1 存到相簿');
   $('pline').innerHTML = r.sent ? ic('check') + tr('已傳 LINE') : tr('2 傳到 LINE');
-  // 合成 JPEG 超過 150ms 才把按鈕字換成「處理中」，拖曳浮水印時不會一直閃
+  // 只有下一步該按的那顆是橘色（61）：先存相簿，存好換傳 LINE
+  $('psave').classList.toggle('pri', !r.saved); $('pline').classList.toggle('pri', !!r.saved && !r.sent);
+  // 合成 JPEG 超過 150ms 才把按鈕換成「處理中」加進度條（15），拖曳浮水印時不會一直閃
   clearTimeout(updatePreview.timer);
-  if (!shot.file) updatePreview.timer = setTimeout(() => { if (shot && !shot.file) $('psave').textContent = $('pline').textContent = tr('處理中'); }, 150);
+  $('psave').classList.remove('busy'); $('pline').classList.remove('busy');
+  if (!shot.file) updatePreview.timer = setTimeout(() => { if (shot && !shot.file) for (const id of ['psave', 'pline']) { $(id).textContent = tr('處理中'); $(id).classList.add('busy'); } }, 150);
   const stale = !shot.needConfirm && notToday(shot);
   $('pwarn').innerHTML = (shot.needConfirm ? `<div class="alert bad" style="margin:0 0 12px">${tr('這張照片沒有拍攝時間，目前填的是現在時間，請確認或修改')}</div>` : '')
     + (stale ? `<div class="alert bad" style="margin:0 0 12px">${tr('這張照片是 {0} 拍的，不是今天，請確認有沒有選錯', md(shot.time))}</div>` : '') +`<div class="bigbranch">${esc(shotInfo().b)}</div>`;
@@ -1877,6 +1893,10 @@ $('clockIn').onchange = e => { day.clockIn = e.target.checked; save(); };
 $('clockOut').onchange = e => { day.clockOut = e.target.checked; save(); };
 $('attStart').oninput = e => { day.start = e.target.value.trim(); day.startManual = !!day.start; save(); renderAtt(); };
 $('attEnd').oninput = e => { day.end = e.target.value.trim(); day.endManual = !!day.end; save(); renderAtt(); };
+// 離開上下班欄位就檢查格式（66），改對了提示自動消失
+const attCheck = () => { const bad = [day.start, day.end].some(x => x && !/^([01]\d|2[0-3])[0-5]\d$/.test(x)); $('attWarn').hidden = !bad; };
+$('attStart').addEventListener('blur', attCheck); $('attEnd').addEventListener('blur', attCheck);
+$('attStart').addEventListener('input', () => { if (!$('attWarn').hidden) attCheck(); }); $('attEnd').addEventListener('input', () => { if (!$('attWarn').hidden) attCheck(); });
 $('attRest').oninput = e => { day.rest = e.target.value.trim(); save(); renderAtt(); };
 $('attCopy').onclick = () => { if (attReady()) copy(attText()); };
 $('attLine').onclick = () => { if (attReady()) location.href = 'https://line.me/R/share?text=' + encodeURIComponent(attText()); };
