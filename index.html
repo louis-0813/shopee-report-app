@@ -671,6 +671,10 @@ const EN = {
   '大型包裹當下沒有合適櫃位，下班前再確認一次，滯留請交接給下個班次': 'If a large parcel has no suitable locker, check again before leaving and hand held parcels over to the next shift',
   '沒有蝦皮特選(SCS)、店到家(HD)的門市請跳過': 'Skip if the store has no Shopee Choice (SCS) or home delivery (HD)', '完成請拍照回傳群組': 'When done, send a photo to the group',
   '沒有店到家(HD)的門市請跳過': 'Skip if the store has no home delivery (HD)', '門市內每一顆都要過刷，含店到家(HD)櫃內沒有配送完成的': 'Scan every parcel in the store, including undelivered home delivery (HD) parcels in lockers',
+  '打包隔日到貨(NDD)、店到家(HD)、無包裝隔日到貨包裹(FBS)': 'Pack next-day (NDD), home delivery (HD) and unpackaged next-day (FBS)', '打包蝦皮特選宅配(SCSHD)': 'Pack Shopee Choice home delivery (SCSHD)',
+  '有店到家(HD)寄件的門市，HD 也要在 20:00 前打包': 'If the store has outgoing home delivery (HD), pack it by 20:00 too',
+  '沒有蝦皮特選宅配(SCSHD)的門市請跳過': 'Skip if the store has no Shopee Choice home delivery (SCSHD)', '包好放後場，晚班不用上架': 'Leave packed parcels in the back room; the night shift does not shelve them',
+  '蝦皮特選宅配(SCSHD)晚班不上架，留給早班': 'Do not shelve Shopee Choice home delivery (SCSHD) at night; leave it for the morning shift',
   '清空寄件櫃': 'Empty the drop-off locker', '如果還有隔日到貨包裹(NDD)，也要打包': 'Pack any remaining next-day parcels (NDD) too',
   '裸箱優先上架': 'Shelve loose boxes first', '後場滯留先進先出，舊的優先': 'Back-room held parcels: first in, first out, oldest first', '優先使用智能上架': 'Use smart shelving first',
   '無合適或無材積包裹切換手動，請停留 11 分鐘': 'For parcels with no fit or no size, switch to manual and wait 11 minutes',
@@ -706,12 +710,20 @@ const F7_OLD = '裸箱優先上架\n後場滯留先進先出，舊的優先\n優
 const F7_NOTES = F7_OLD + '\n和最後上架時間間隔 15 分鐘再上架，避免上架秒數爆掉';
 const F10_NOTES = '早晚班只做一次\n做完立刻拍照\n重新分配完有到貨或滯留，看最後上架時間，間隔 15 分鐘再上架';
 // 黑箱＝蝦皮特選(SCS)＋無包裝隔日到貨(FBS)，同一步；橘箱＝隔日到貨(NDD)，緊接在黑箱後面上架
+// 官方 SOP（2026-12-22 核對）：店到家(HD)寄件和隔日到貨一起 20:00 前打包；蝦皮特選宅配(SCSHD)晚班 20:00–21:00 只打包不上架；店到家(HD) 21:00–24:00 上架
+// 截止寫 23:59，因為設定頁的時間欄位不能填 24:00
+const F1_OLD = '打包隔日到貨(NDD)、無包裝隔日到貨包裹(FBS)', F1_NAME = '打包隔日到貨(NDD)、店到家(HD)、無包裝隔日到貨包裹(FBS)';
+const F1_HD = '有店到家(HD)寄件的門市，HD 也要在 20:00 前打包';
+const F3_OLD = '沒有蝦皮特選(SCS)、店到家(HD)的門市請跳過\n完成請拍照回傳群組';
+const F3_NOTES = '沒有蝦皮特選宅配(SCSHD)的門市請跳過\n包好放後場，晚班不用上架\n完成請拍照回傳群組';
+const F5_OLD = '沒有店到家(HD)的門市請跳過\n門市內每一顆都要過刷，含店到家(HD)櫃內沒有配送完成的';
+const F5_NOTES = F5_OLD + '\n蝦皮特選宅配(SCSHD)晚班不上架，留給早班';
 const FLOW = () => [
-  {id:'f1', name:'打包隔日到貨(NDD)、無包裝隔日到貨包裹(FBS)', deadline:'20:00', must:true, notes:'20:00 前完成當天隔日到貨寄件包裹打包\n19:00 後確認無遺漏，拍打包完成照片回傳群組'},
+  {id:'f1', name:F1_NAME, deadline:'20:00', must:true, notes:'20:00 前完成當天隔日到貨寄件包裹打包\n' + F1_HD + '\n19:00 後確認無遺漏，拍打包完成照片回傳群組'},
   {id:'f2', name:'上架黑箱(蝦皮特選SCS、無包裝隔日到貨FBS)', deadline:'21:00', must:true, notes:'上架完成請拍照回傳群組'},
   {id:'f4', name:'上架隔日到貨包裹(NDD)', deadline:'21:30', must:true, notes:'大型包裹當下沒有合適櫃位，下班前再確認一次，滯留請交接給下個班次\n上架完成拍照回傳群組'},
-  {id:'f3', name:'打包蝦皮特選(SCS)、店到家(HD)', deadline:'21:00', optional:true, notes:'沒有蝦皮特選(SCS)、店到家(HD)的門市請跳過\n完成請拍照回傳群組'},
-  {id:'f5', name:'上架店到家包裹(HD)', start:'21:00', deadline:'23:00', optional:true, notes:'沒有店到家(HD)的門市請跳過\n門市內每一顆都要過刷，含店到家(HD)櫃內沒有配送完成的'},
+  {id:'f3', name:'打包蝦皮特選宅配(SCSHD)', start:'20:00', deadline:'21:00', optional:true, notes:F3_NOTES},
+  {id:'f5', name:'上架店到家包裹(HD)', start:'21:00', deadline:'23:59', optional:true, notes:F5_NOTES},
   {id:'f6', name:'打包標準配送包裹', notes:'清空寄件櫃\n如果還有隔日到貨包裹(NDD)，也要打包'},
   {id:'f9', name:'寄件櫃清空', optional:true, notes:''},
   {id:'f7', name:'上架一般包裹', notes:F7_NOTES},
@@ -737,7 +749,7 @@ const ITEMS = () => [
 ];
 const REASONS = ['無合適櫃位', '錯店'];
 const DEFAULTS = () => ({
-  ver: 10, lang: 'zh', wage: 216, name: '', branches: [], caption: '{日期} {分店} {項目}', showItem: false,
+  ver: 11, lang: 'zh', wage: 216, name: '', branches: [], caption: '{日期} {分店} {項目}', showItem: false,
   items: ITEMS(),
   flow: FLOW()
 });
@@ -757,7 +769,7 @@ function save() {
   catch { toast('無法儲存，請確認未使用私密瀏覽'); }
 }
 // 舊版設定升級：保留姓名、分店與文字格式，清單換成晚班作業流程版
-const savedVer = (() => { try { const r = JSON.parse(localStorage.getItem('report.cfg')); return r ? r.ver || 1 : 10; } catch { return 10; } })();
+const savedVer = (() => { try { const r = JSON.parse(localStorage.getItem('report.cfg')); return r ? r.ver || 1 : 11; } catch { return 11; } })();
 if (savedVer < 3) {
   const d = DEFAULTS(); cfg.items = d.items; cfg.flow = d.flow; cfg.ver = 3; delete cfg.tasks;
   for (const v of Object.values(day.visits || {})) v.tasks = {};
@@ -833,6 +845,21 @@ if (savedVer < 9) {
 if (savedVer < 10) {
   if (cfg.lang !== 'en') cfg.lang = 'zh';
   cfg.ver = 10; save();
+}
+// v11：依官方 SOP 更新晚班打包與店到家(HD)步驟；每個欄位只在還是舊預設值時才改
+if (savedVer < 11) {
+  const swap = (id, key, from, to) => { const f = cfg.flow.find(x => x.id === id); if (f && (f[key] || '') === from) f[key] = to; };
+  const f1Old = '20:00 前完成當天隔日到貨寄件包裹打包\n19:00 後確認無遺漏，拍打包完成照片回傳群組';
+  swap('f1', 'name', F1_OLD, F1_NAME);
+  swap('f1', 'notes', f1Old, f1Old.replace('\n', '\n' + F1_HD + '\n'));
+  const f3 = cfg.flow.find(f => f.id === 'f3');
+  if (f3 && !f3.start && f3.deadline === '21:00') f3.start = '20:00';
+  swap('f3', 'name', '打包蝦皮特選(SCS)、店到家(HD)', '打包蝦皮特選宅配(SCSHD)');
+  swap('f3', 'notes', F3_OLD, F3_NOTES);
+  const f5 = cfg.flow.find(f => f.id === 'f5');
+  if (f5 && f5.start === '21:00' && f5.deadline === '23:00') f5.deadline = '23:59';
+  swap('f5', 'notes', F5_OLD, F5_NOTES);
+  cfg.ver = 11; save();
 }
 
 /* ---------- 進離店單照片暫存（IndexedDB） ---------- */
